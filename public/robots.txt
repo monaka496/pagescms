@@ -2,5 +2,5 @@
 User-agent: *
 Allow: /
 
-# Update the Sitemap URL to your production domain when deploying
-Sitemap: https://example.pages.dev/sitemap-index.xml
+# Production sitemap URL
+Sitemap: https://minecraft.monaka.dev/sitemap-index.xml

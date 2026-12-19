@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { loadEnv } from 'vite';
 
 const loadedEnv = loadEnv(process.env.NODE_ENV || 'production', process.cwd(), '');
-const SITE_URL = (process.env.SITE_URL || loadedEnv.SITE_URL || 'https://example.pages.dev').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || loadedEnv.SITE_URL || 'https://minecraft.monaka.dev').replace(/\/+$/, '');
 const LASTMOD_FILE = path.resolve(process.cwd(), '.astro', 'sitemap-lastmod.json');
 
 /**

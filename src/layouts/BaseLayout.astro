@@ -51,7 +51,6 @@ const normalizedXAccount = SITE_CONFIG.xAccount
     : `@${SITE_CONFIG.xAccount}`
   : '';
 
-const analyticsId = SITE_CONFIG.analyticsId;
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 
@@ -69,6 +68,9 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <!-- Bing -->
+    <meta name="msvalidate.01" content="E3F3E25BB89A4ADF2B486783EC331B95" />
 
     <!-- OGP / SNSシェア設定 -->
     <meta property="og:site_name" content={SITE_CONFIG.title} />
@@ -96,18 +98,28 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
 
-    <!-- Google Analytics 4（SITE_CONFIG.analyticsId 設定時のみ出力） -->
-    {analyticsId && (
+    <!-- Google AdSense & Google Analytics（本番ビルド時のみ出力） -->
+    {import.meta.env.PROD && (
       <>
+        <!-- Google AdSense -->
         <script
           is:inline
           async
-          src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(analyticsId)}`}
-        />
+          crossorigin="anonymous"
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6783574511450629"
+        ></script>
+        <!-- Google Analytics -->
         <script
           is:inline
-          set:html={`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(analyticsId)});`}
-        />
+          async
+          src="https://www.googletagmanager.com/gtag/js?id=G-64JCRDKSXD"
+        ></script>
+        <script is:inline>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-64JCRDKSXD');
+        </script>
       </>
     )}
   </head>

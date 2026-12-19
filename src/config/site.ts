@@ -5,7 +5,7 @@
 const rawSiteUrl =
   (typeof import.meta !== 'undefined' && import.meta.env?.SITE) ||
   process.env.SITE_URL ||
-  'https://example.pages.dev';
+  'https://minecraft.monaka.dev';
 
 const rawXAccount =
   (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_X_ACCOUNT) ||
@@ -15,7 +15,12 @@ const rawXAccount =
 const rawAnalyticsId =
   (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_GA_ID) ||
   process.env.PUBLIC_GA_ID ||
-  '';
+  'G-64JCRDKSXD';
+
+const rawAdsenseClientId =
+  (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_ADSENSE_CLIENT_ID) ||
+  process.env.PUBLIC_ADSENSE_CLIENT_ID ||
+  'ca-pub-6783574511450629';
 
 const rawSsgformEndpoint =
   (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_SSGFORM_ENDPOINT) ||
@@ -42,8 +47,10 @@ export const SITE_CONFIG = {
   authorAvatar: '/images/cat_img.png',
   /** X（旧Twitter）アカウント（例: '@monaka496'。未設定時は twitter:site を出力しない） */
   xAccount: rawXAccount.trim(),
-  /** Google Analytics 4 測定ID（例: 'G-XXXXXXXXXX'。未設定時はスクリプトを出力しない） */
+  /** Google Analytics 4 測定ID */
   analyticsId: rawAnalyticsId.trim(),
+  /** Google AdSense クライアントID */
+  adsenseClientId: rawAdsenseClientId.trim(),
   /** お問い合わせフォーム（SSGform）の送信先エンドポイントURL */
   ssgformEndpoint: rawSsgformEndpoint.trim(),
   /** Aboutページ等で紹介するSNSリンク（ご自身のプロフィールURLに合わせて編集してください） */
