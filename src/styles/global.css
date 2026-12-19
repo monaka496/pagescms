@@ -111,3 +111,20 @@
 .code-block-wrapper pre code {
   @apply block w-max min-w-full bg-transparent p-0 text-inherit;
 }
+
+/* はてなブログカード・カスタム埋め込み（広告・script等）用スタイル */
+.article-prose .hatenablogcard-wrapper {
+  @apply my-6 w-full max-w-full;
+}
+
+.article-prose iframe.hatenablogcard {
+  @apply block max-w-full border-0;
+}
+
+.article-prose .custom-embed {
+  @apply my-6 w-full max-w-full overflow-x-auto;
+}
+
+.article-prose .custom-embed img {
+  @apply my-0 rounded-none border-0 shadow-none;
+}

@@ -72,6 +72,24 @@ const blog = defineCollection({
       .nullable()
       .optional()
       .transform((v) => (v && v.trim() ? v.trim() : null)),
+    /** 本文内ショートコード [embed:key] で呼び出す生HTML・スクリプト一覧（任意） */
+    embeds: z
+      .array(
+        z.object({
+          key: z.string().trim().min(1),
+          html: z.string().nullable().optional().transform((v) => v ?? ''),
+        })
+      )
+      .nullable()
+      .optional()
+      .transform((list) =>
+        (list ?? [])
+          .map((item) => ({
+            key: item.key.trim(),
+            html: item.html ?? '',
+          }))
+          .filter((item) => item.key.length > 0 && item.html.trim().length > 0)
+      ),
   }),
 });
 

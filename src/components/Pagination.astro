@@ -1,0 +1,171 @@
+---
+import { buildPageUrl } from '@/lib/posts';
+
+interface Props {
+  /** 現在のページ番号（1始まり） */
+  currentPage: number;
+  /** 総ページ数 */
+  lastPage: number;
+  /** 1ページ目の基準パス（例: '/', '/category/building', '/tags/%E5%BB%BA%E7%AF%89'） */
+  basePath: string;
+}
+
+const { currentPage, lastPage, basePath } = Astro.props;
+
+type PaginationItem = { type: 'page'; num: number } | { type: 'ellipsis'; key: string };
+
+/**
+ * ページ番号リストを生成します（ページ数が多い場合は省略記号 "..." で折りたたみ）。
+ * 例: 1 ... 4 5 6 ... 10
+ */
+function buildPaginationItems(current: number, total: number): PaginationItem[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => ({ type: 'page', num: idx + 1 }));
+  }
+
+  const pages = new Set<number>([1, total, current]);
+  if (current - 1 > 1) pages.add(current - 1);
+  if (current + 1 < total) pages.add(current + 1);
+
+  // 先頭付近・末尾付近で表示数が極端に減らないよう補助
+  if (current <= 3) {
+    pages.add(2);
+    pages.add(3);
+    pages.add(4);
+  }
+  if (current >= total - 2) {
+    pages.add(total - 1);
+    pages.add(total - 2);
+    pages.add(total - 3);
+  }
+
+  const sorted = Array.from(pages)
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+
+  const items: PaginationItem[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const num = sorted[i];
+    const prev = sorted[i - 1];
+    if (prev !== undefined && num - prev > 1) {
+      items.push({ type: 'ellipsis', key: `ellipsis-${prev}-${num}` });
+    }
+    items.push({ type: 'page', num });
+  }
+
+  return items;
+}
+
+const items = lastPage > 1 ? buildPaginationItems(currentPage, lastPage) : [];
+const prevUrl = currentPage > 1 ? buildPageUrl(basePath, currentPage - 1) : null;
+const nextUrl = currentPage < lastPage ? buildPageUrl(basePath, currentPage + 1) : null;
+---
+
+{lastPage > 1 && (
+  <nav aria-label="ページネーション" class="mt-10 flex flex-col items-center gap-3">
+    <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+      <!-- 前へボタン -->
+      {prevUrl ? (
+        <a
+          href={prevUrl}
+          rel="prev"
+          aria-label="前のページへ"
+          class="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs sm:px-3.5 sm:text-sm font-medium text-stone-700 shadow-xs transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+        >
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z"
+              clip-rule="evenodd"
+            />
+          </svg>
+          <span>前へ</span>
+        </a>
+      ) : (
+        <span
+          aria-disabled="true"
+          class="inline-flex cursor-not-allowed items-center gap-1 rounded-xl border border-stone-200/80 bg-stone-50 px-2.5 py-2 text-xs sm:px-3.5 sm:text-sm font-medium text-stone-400"
+        >
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z"
+              clip-rule="evenodd"
+            />
+          </svg>
+          <span>前へ</span>
+        </span>
+      )}
+
+      <!-- ページ番号リスト -->
+      <ol class="flex items-center gap-1 sm:gap-1.5">
+        {items.map((item) =>
+          item.type === 'ellipsis' ? (
+            <li
+              aria-hidden="true"
+              class="inline-flex h-9 min-w-[1.75rem] items-center justify-center px-1 text-xs sm:text-sm font-medium text-stone-400 select-none"
+            >
+              …
+            </li>
+          ) : item.num === currentPage ? (
+            <li>
+              <span
+                aria-current="page"
+                class="inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-xl border border-emerald-600 bg-emerald-600 px-2.5 text-xs sm:px-3 sm:text-sm font-bold text-white shadow-xs"
+              >
+                {item.num}
+              </span>
+            </li>
+          ) : (
+            <li>
+              <a
+                href={buildPageUrl(basePath, item.num)}
+                aria-label={`${item.num}ページ目へ`}
+                class="inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-xl border border-stone-200 bg-white px-2.5 text-xs sm:px-3 sm:text-sm font-medium text-stone-700 shadow-xs transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+              >
+                {item.num}
+              </a>
+            </li>
+          )
+        )}
+      </ol>
+
+      <!-- 次へボタン -->
+      {nextUrl ? (
+        <a
+          href={nextUrl}
+          rel="next"
+          aria-label="次のページへ"
+          class="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs sm:px-3.5 sm:text-sm font-medium text-stone-700 shadow-xs transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+        >
+          <span>次へ</span>
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </a>
+      ) : (
+        <span
+          aria-disabled="true"
+          class="inline-flex cursor-not-allowed items-center gap-1 rounded-xl border border-stone-200/80 bg-stone-50 px-2.5 py-2 text-xs sm:px-3.5 sm:text-sm font-medium text-stone-400"
+        >
+          <span>次へ</span>
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </span>
+      )}
+    </div>
+
+    <p class="text-xs text-stone-500">
+      {currentPage} / {lastPage} ページ
+    </p>
+  </nav>
+)}

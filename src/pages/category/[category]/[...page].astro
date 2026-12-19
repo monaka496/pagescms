@@ -1,39 +1,53 @@
 ---
+import type { GetStaticPathsOptions, Page } from 'astro';
 import CategoryNav from '@/components/CategoryNav.astro';
+import Pagination from '@/components/Pagination.astro';
 import PostCard from '@/components/PostCard.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getCategorySummaries, getPublishedPosts } from '@/lib/posts';
+import {
+  formatPaginatedRoutes,
+  getCategorySummaries,
+  getPublishedPosts,
+  POSTS_PER_PAGE,
+} from '@/lib/posts';
 import type { BlogPost, CategoryMeta } from '@/types/blog';
 
-export async function getStaticPaths() {
+export async function getStaticPaths({ paginate }: GetStaticPathsOptions) {
   const posts = await getPublishedPosts();
   const summaries = getCategorySummaries(posts);
 
-  return summaries.map(({ meta }) => ({
-    params: { category: meta.slug },
-    props: {
-      categoryMeta: meta,
-      filteredPosts: posts.filter((post) => post.categorySlug === meta.slug),
-      categories: summaries,
-      totalCount: posts.length,
-    },
-  }));
+  return summaries.flatMap(({ meta }) => {
+    const filteredPosts = posts.filter((post) => post.categorySlug === meta.slug);
+    const routes = paginate(filteredPosts, {
+      params: { category: meta.slug },
+      props: {
+        categoryMeta: meta,
+        categories: summaries,
+        totalCount: posts.length,
+      },
+      pageSize: POSTS_PER_PAGE,
+    });
+
+    return formatPaginatedRoutes(routes, `/category/${meta.slug}`);
+  });
 }
 
 interface Props {
+  page: Page<BlogPost>;
   categoryMeta: CategoryMeta;
-  filteredPosts: BlogPost[];
   categories: Array<{ meta: CategoryMeta; count: number }>;
   totalCount: number;
 }
 
-const { categoryMeta, filteredPosts, categories, totalCount } = Astro.props;
+const { page, categoryMeta, categories, totalCount } = Astro.props;
+const basePath = `/category/${categoryMeta.slug}`;
+const pageTitle =
+  page.currentPage === 1
+    ? `${categoryMeta.name}の記事一覧`
+    : `${categoryMeta.name}の記事一覧（${page.currentPage}ページ目）`;
 ---
 
-<BaseLayout
-  title={`${categoryMeta.name}の記事一覧`}
-  description={categoryMeta.description}
->
+<BaseLayout title={pageTitle} description={categoryMeta.description}>
   <!-- パンくずリスト -->
   <nav aria-label="パンくずリスト" class="mb-5 flex items-center gap-1.5 text-xs sm:text-sm text-stone-500">
     <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">
@@ -67,7 +81,9 @@ const { categoryMeta, filteredPosts, categories, totalCount } = Astro.props;
       >
         カテゴリ
       </span>
-      <span class="text-xs sm:text-sm text-stone-500">{filteredPosts.length} 件の記事</span>
+      <span class="text-xs sm:text-sm text-stone-500">
+        {page.total} 件の記事{page.lastPage > 1 ? `（${page.currentPage} / ${page.lastPage} ページ）` : ''}
+      </span>
     </div>
     <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
       {categoryMeta.name}
@@ -85,12 +101,20 @@ const { categoryMeta, filteredPosts, categories, totalCount } = Astro.props;
   />
 
   <!-- カテゴリ内の記事一覧 -->
-  {filteredPosts.length > 0 ? (
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {filteredPosts.map((post) => (
-        <PostCard post={post} />
-      ))}
-    </div>
+  {page.data.length > 0 ? (
+    <>
+      <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {page.data.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+
+      <Pagination
+        currentPage={page.currentPage}
+        lastPage={page.lastPage}
+        basePath={basePath}
+      />
+    </>
   ) : (
     <div class="rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
       <p class="text-base font-semibold text-stone-700">

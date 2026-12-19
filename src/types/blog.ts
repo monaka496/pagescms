@@ -1,4 +1,14 @@
 /**
+ * 記事フロントマター embeds で登録する生HTML・スクリプト埋め込み項目
+ */
+export interface EmbedItem {
+  /** 本文から [embed:key] で呼び出す識別子（例: ad1） */
+  key: string;
+  /** エスケープせずそのまま展開する生HTML・scriptコード */
+  html: string;
+}
+
+/**
  * 記事の目次（TOC）項目
  */
 export interface TocItem {
@@ -56,6 +66,8 @@ export interface BlogPost {
   firstImage: string | null;
   /** 優先順位（coverImage -> firstImage -> /og/[slug].png）で決定されたカード・OGP用画像パス */
   thumbnail: string;
+  /** 本文内ショートコード [embed:key] で展開する生HTML・スクリプト一覧 */
+  embeds: EmbedItem[];
 }
 
 /**

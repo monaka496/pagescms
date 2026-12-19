@@ -3,6 +3,7 @@ import { SITE_CONFIG } from '@/config/site';
 import { PRESET_CATEGORIES } from '@/lib/categories';
 
 const currentPath = Astro.url.pathname;
+const isHomeActive = currentPath === '/' || currentPath.startsWith('/page/');
 const isSearchActive = currentPath === '/search' || currentPath === '/search/';
 const isAboutActive = currentPath === '/about' || currentPath === '/about/';
 const isCategoryActive = currentPath.startsWith('/category/');
@@ -104,7 +105,7 @@ const isCategoryActive = currentPath.startsWith('/category/');
               href="/"
               class:list={[
                 'block rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
-                currentPath === '/'
+                isHomeActive
                   ? 'bg-emerald-50 text-emerald-800'
                   : 'text-stone-700 hover:bg-stone-100',
               ]}
@@ -114,7 +115,10 @@ const isCategoryActive = currentPath.startsWith('/category/');
             <div class="my-1 border-t border-stone-100" />
             {PRESET_CATEGORIES.map((cat) => {
               const href = `/category/${cat.slug}`;
-              const isActive = currentPath === href || currentPath === `${href}/`;
+              const isActive =
+                currentPath === href ||
+                currentPath === `${href}/` ||
+                currentPath.startsWith(`${href}/page/`);
               return (
                 <a
                   href={href}
@@ -261,7 +265,7 @@ const isCategoryActive = currentPath.startsWith('/category/');
             href="/"
             class:list={[
               'block rounded-lg px-3 py-2 text-sm transition-colors',
-              currentPath === '/'
+              isHomeActive
                 ? 'bg-emerald-50 font-semibold text-emerald-800'
                 : 'text-stone-700 hover:bg-white',
             ]}
@@ -270,7 +274,10 @@ const isCategoryActive = currentPath.startsWith('/category/');
           </a>
           {PRESET_CATEGORIES.map((cat) => {
             const href = `/category/${cat.slug}`;
-            const isActive = currentPath === href || currentPath === `${href}/`;
+            const isActive =
+              currentPath === href ||
+              currentPath === `${href}/` ||
+              currentPath.startsWith(`${href}/page/`);
             return (
               <a
                 href={href}

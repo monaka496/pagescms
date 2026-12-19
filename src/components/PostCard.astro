@@ -59,19 +59,17 @@ const thumbnailUrl = post.thumbnail || post.coverImage || post.firstImage || `/o
       </a>
     </h2>
 
-    <!-- 記事概要 -->
-    {post.description && (
-      <p class="mt-2.5 line-clamp-3 text-sm leading-relaxed text-stone-600">
-        {post.description}
-      </p>
-    )}
-
     <!-- タグ一覧 -->
     {post.tags.length > 0 && (
       <ul class="mt-auto flex flex-wrap gap-1.5 pt-4">
         {post.tags.slice(0, 4).map((tag) => (
-          <li class="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-600">
-            #{tag}
+          <li>
+            <a
+              href={`/tags/${encodeURIComponent(tag)}`}
+              class="inline-block rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-600 transition-colors hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              #{tag}
+            </a>
           </li>
         ))}
       </ul>

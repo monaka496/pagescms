@@ -60,6 +60,23 @@ content:
         label: アイキャッチ画像
         type: image
         required: false
+      - name: embeds
+        label: 埋め込みHTML・広告（embeds）
+        type: object
+        list: true
+        required: false
+        description: "アフィリエイト広告のHTMLやscriptタグを登録し、本文内で [embed:キー名] と書いて呼び出せます"
+        fields:
+          - name: key
+            label: 呼び出しキー
+            type: string
+            required: true
+            description: "本文から [embed:キー名] で呼び出す識別子（例: ad1）"
+          - name: html
+            label: HTML / scriptコード
+            type: text
+            required: true
+            description: "もしもアフィリエイト等のHTML・scriptコードをそのまま貼り付けてください"
       - name: body
         label: 本文
         type: rich-text

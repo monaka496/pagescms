@@ -1,9 +1,18 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Page } from 'astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { getCategoryMeta, getCategorySlug, PRESET_CATEGORIES } from '@/lib/categories';
 import { renderMarkdown } from '@/lib/markdown';
 import type { BlogPost, BlogPostDetail, CategoryMeta } from '@/types/blog';
+
+/** 一覧ページあたりの最大記事表示数 */
+export const POSTS_PER_PAGE = 12;
+
+export interface TagSummary {
+  name: string;
+  count: number;
+}
 
 type BlogEntry = CollectionEntry<'blog'>;
 
@@ -71,6 +80,7 @@ async function writeSitemapLastmodMap(posts: BlogPost[]): Promise<void> {
     }
 
     const categoryLatest = new Map<string, string>();
+    const tagLatest = new Map<string, string>();
     for (const post of posts) {
       const postLastmod = toIsoDate(post.updatedAt || post.date);
       lastmodByPath[`/posts/${post.slug}`] = postLastmod;
@@ -80,11 +90,24 @@ async function writeSitemapLastmodMap(posts: BlogPost[]): Promise<void> {
       if (!currentCatLatest || postLastmod > currentCatLatest) {
         categoryLatest.set(post.categorySlug, postLastmod);
       }
+
+      for (const tag of post.tags) {
+        const currentTagLatest = tagLatest.get(tag);
+        if (!currentTagLatest || postLastmod > currentTagLatest) {
+          tagLatest.set(tag, postLastmod);
+        }
+      }
     }
 
     for (const [catSlug, lastmod] of categoryLatest.entries()) {
       lastmodByPath[`/category/${catSlug}`] = lastmod;
       lastmodByPath[`/category/${catSlug}/`] = lastmod;
+    }
+
+    for (const [tag, lastmod] of tagLatest.entries()) {
+      const encodedTag = encodeURIComponent(tag);
+      lastmodByPath[`/tags/${encodedTag}`] = lastmod;
+      lastmodByPath[`/tags/${encodedTag}/`] = lastmod;
     }
 
     const metaPath = path.resolve(process.cwd(), '.astro', 'sitemap-lastmod.json');
@@ -124,6 +147,7 @@ function mapEntryToBlogPost(entry: BlogEntry): BlogPost {
     coverImage,
     firstImage,
     thumbnail,
+    embeds: data.embeds ?? [],
   };
 }
 
@@ -181,7 +205,7 @@ export async function getPostDetail(target: BlogPost): Promise<BlogPostDetail> {
     }
 
     const rawMarkdown = (entry?.body ?? '').trim();
-    const rendered = await renderMarkdown(rawMarkdown);
+    const rendered = await renderMarkdown(rawMarkdown, { embeds: target.embeds });
     const firstImage = target.firstImage || extractFirstImageFromMarkdown(rawMarkdown);
     const thumbnail = resolveArticleThumbnail(target.slug, target.coverImage, firstImage);
 
@@ -235,4 +259,75 @@ export function getCategorySummaries(
   }
 
   return Array.from(countMap.values());
+}
+
+/**
+ * 公開記事に含まれるタグ一覧と記事数を件数降順・名前昇順で返します。
+ */
+export function getTagSummaries(posts: BlogPost[]): TagSummary[] {
+  const countMap = new Map<string, number>();
+
+  for (const post of posts) {
+    for (const tag of post.tags) {
+      const trimmed = tag.trim();
+      if (!trimmed) continue;
+      countMap.set(trimmed, (countMap.get(trimmed) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(countMap.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.name.localeCompare(b.name, 'ja');
+    });
+}
+
+/**
+ * 1ページ目のベースURLとページ番号から `/page/N` 形式のURLを生成します。
+ */
+export function buildPageUrl(basePath: string, pageNum: number): string {
+  const normalizedBase = basePath === '/' ? '' : basePath.replace(/\/+$/, '');
+  if (pageNum <= 1) {
+    return normalizedBase || '/';
+  }
+  return `${normalizedBase}/page/${pageNum}`;
+}
+
+/**
+ * Astro の `paginate()` 戻り値を `[...page]` 向けの `/page/2` 形式パラメータ＆URLへ整形します。
+ */
+export function formatPaginatedRoutes<
+  TData,
+  TParams extends Record<string, string | number | undefined>,
+  TProps extends { page: Page<TData> },
+>(
+  routes: Array<{ params: TParams; props: TProps }>,
+  basePath: string
+): Array<{ params: TParams & { page: string | undefined }; props: TProps }> {
+  return routes.map((route) => {
+    const p = route.props.page;
+    const currentPage = p.currentPage;
+    const lastPage = p.lastPage;
+
+    return {
+      params: {
+        ...route.params,
+        page: currentPage <= 1 ? undefined : `page/${currentPage}`,
+      },
+      props: {
+        ...route.props,
+        page: {
+          ...p,
+          url: {
+            current: buildPageUrl(basePath, currentPage),
+            prev: currentPage > 1 ? buildPageUrl(basePath, currentPage - 1) : undefined,
+            next: currentPage < lastPage ? buildPageUrl(basePath, currentPage + 1) : undefined,
+            first: currentPage > 1 ? buildPageUrl(basePath, 1) : undefined,
+            last: currentPage < lastPage ? buildPageUrl(basePath, lastPage) : undefined,
+          },
+        },
+      },
+    };
+  });
 }

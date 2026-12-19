@@ -5,7 +5,12 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
-import type { TocItem } from '@/types/blog';
+import type { EmbedItem, TocItem } from '@/types/blog';
+
+export interface RenderMarkdownOptions {
+  /** フロントマター embeds で登録された生HTML・スクリプト一覧 */
+  embeds?: EmbedItem[];
+}
 
 interface HastNode {
   type: string;
@@ -282,21 +287,156 @@ function rehypeWrapCodeBlocks(codeLangs: string[]) {
 }
 
 /**
+ * HTML 属性値用の最小エスケープを行います。
+ */
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Pages CMS の rich-text エディタが付与しがちなバックスラッシュエスケープを解除します。
+ */
+function unescapeMarkdownValue(value: string): string {
+  return value.replace(/\\([_*~`[\]()#+\-.!?&=:/])/g, '$1').trim();
+}
+
+/**
+ * はてなブログカード用ショートコードの属性文字列から url / title を抽出します。
+ * rich-text による自動リンク化（[https://...](https://...) や <https://...>）やスマートクォートにも対応します。
+ */
+function parseBlogcardAttributes(rawAttrs: string): { url: string; title?: string } {
+  const cleaned = rawAttrs
+    .replace(/\\?\[[^\r\n\]]*\\?\]\((https?:\/\/[^)\s]+)\)/gi, '$1')
+    .replace(/<(https?:\/\/[^>\s]+)>/gi, '$1');
+
+  const attrs: Record<string, string> = {};
+  const attrRegex =
+    /\b(url|title)\s*=\s*(?:"([^"]*)"|'([^']*)'|“([^”]*)”|‘([^’]*)’|([^\s"'“”‘’]+))/gi;
+
+  let match: RegExpExecArray | null;
+  while ((match = attrRegex.exec(cleaned)) !== null) {
+    const key = match[1].toLowerCase();
+    const rawVal = match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? '';
+    attrs[key] = unescapeMarkdownValue(rawVal);
+  }
+
+  return {
+    url: attrs.url ?? '',
+    title: attrs.title,
+  };
+}
+
+/**
+ * はてなブログカードの iframe HTML を生成します。
+ */
+function buildHatenaBlogcardHtml(url: string, title?: string): string {
+  const encodedUrl = encodeURIComponent(url);
+  const safeTitle = escapeHtmlAttr((title && title.trim()) || url);
+  return `<div class="hatenablogcard-wrapper"><iframe class="hatenablogcard" style="width:100%;height:155px;max-width:680px;" title="${safeTitle}" src="https://hatenablog-parts.com/embed?url=${encodedUrl}" width="300" height="150" frameborder="0" scrolling="no"></iframe></div>`;
+}
+
+const CODE_SEGMENT_REGEX =
+  /(?:^|\r?\n)[ \t]*(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?(?:\r?\n[ \t]*\1[ \t]*(?=\r?\n|$)|$)|`[^`\r\n]+`/g;
+const BLOGCARD_SHORTCODE_REGEX =
+  /\\?\[blogcard\s+((?:\\?\[[^\r\n\]]*\\?\]\([^)\r\n]+\)|\\(?!\])|[^\r\n\]\\])+?)\\?\]/gi;
+const EMBED_SHORTCODE_REGEX = /\\?\[embed:\s*([^\r\n\]\s]+?)\s*\\?\]/gi;
+
+/**
+ * コードブロック・インラインコードを保護しつつ、本文中のショートコードを
+ * 一時プレースホルダーへ置換し、展開対象の生HTMLリストを返します。
+ * プレースホルダー経由にすることで、embeds 内の空行やインデントが Markdown として誤解釈されるのを防ぎます。
+ */
+function extractShortcodeBlocks(
+  markdown: string,
+  embeds: EmbedItem[]
+): { processedMarkdown: string; rawBlocks: string[] } {
+  const embedMap = new Map<string, string>();
+  for (const item of embeds) {
+    const key = item.key.trim();
+    if (key && item.html.trim()) {
+      embedMap.set(key, item.html.trim());
+    }
+  }
+
+  const rawBlocks: string[] = [];
+  const pushRawBlock = (html: string): string => {
+    const index = rawBlocks.length;
+    rawBlocks.push(html);
+    return `\n\n<!--__MYCRA_EMBED_${index}__-->\n\n`;
+  };
+
+  const replaceInProse = (text: string): string => {
+    // 1. はてなブログカードショートコード: [blogcard url="..." title="..."]
+    let replaced = text.replace(BLOGCARD_SHORTCODE_REGEX, (fullMatch, rawAttrs: string) => {
+      const { url, title } = parseBlogcardAttributes(rawAttrs);
+      if (!/^https?:\/\//i.test(url)) {
+        return fullMatch;
+      }
+      return pushRawBlock(buildHatenaBlogcardHtml(url, title));
+    });
+
+    // 2. 埋め込みHTML・広告ショートコード: [embed:key]
+    replaced = replaced.replace(EMBED_SHORTCODE_REGEX, (fullMatch, rawKey: string) => {
+      const key = unescapeMarkdownValue(rawKey);
+      const html = embedMap.get(key);
+      if (!html) {
+        if (embedMap.size > 0) {
+          console.warn(`[markdown] embeds に一致するキーが見つかりません: [embed:${key}]`);
+        }
+        return fullMatch;
+      }
+      return pushRawBlock(`<div class="custom-embed">\n${html}\n</div>`);
+    });
+
+    return replaced;
+  };
+
+  let result = '';
+  let lastIndex = 0;
+  CODE_SEGMENT_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = CODE_SEGMENT_REGEX.exec(markdown)) !== null) {
+    if (match.index > lastIndex) {
+      result += replaceInProse(markdown.slice(lastIndex, match.index));
+    }
+    // コードブロック／インラインコード内は一切変換せずそのまま保持
+    result += match[0];
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < markdown.length) {
+    result += replaceInProse(markdown.slice(lastIndex));
+  }
+
+  return { processedMarkdown: result, rawBlocks };
+}
+
+/**
  * Markdown 文字列を HTML と目次（TOC）、読了目安時間へ変換します。
  */
-export async function renderMarkdown(markdown: string): Promise<{
+export async function renderMarkdown(
+  markdown: string,
+  options: RenderMarkdownOptions = {}
+): Promise<{
   html: string;
   toc: TocItem[];
   readingTimeMinutes: number;
 }> {
   const normalized = normalizeCodeFences(markdown || '');
+  const { processedMarkdown, rawBlocks } = extractShortcodeBlocks(normalized, options.embeds ?? []);
   const toc: TocItem[] = [];
   const codeLangs: string[] = [];
 
   const file = await unified()
     .use(remarkParse)
     .use(remarkGfm)
-    .use(remarkRehype, { allowDangerousHtml: false })
+    // 記事本文内の既存 <iframe> / <script> 等の生HTMLを保持するため allowDangerousHtml を有効化
+    .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeCaptureCodeLanguage(codeLangs))
     .use(rehypeShiki, {
       theme: 'github-dark',
@@ -304,15 +444,27 @@ export async function renderMarkdown(markdown: string): Promise<{
     })
     .use(rehypeWrapCodeBlocks(codeLangs))
     .use(rehypeEnhanceContent(toc))
-    .use(rehypeStringify)
-    .process(normalized);
+    .use(rehypeStringify, { allowDangerousHtml: true })
+    .process(processedMarkdown);
 
-  // 日本語記事の読了目安（約500文字/分）
-  const plainTextLength = normalized.replace(/```[\s\S]*?```/g, '').replace(/\s+/g, '').length;
+  // プレースホルダーを対応する生HTML（ブログカード / embeds）へ復元
+  let html = String(file);
+  if (rawBlocks.length > 0) {
+    html = html.replace(
+      /(?:<p>\s*)?<!--__MYCRA_EMBED_(\d+)__-->(?:\s*<\/p>)?/g,
+      (_match, idxStr: string) => rawBlocks[Number(idxStr)] ?? ''
+    );
+  }
+
+  // 日本語記事の読了目安（約500文字/分・コードブロックや埋め込みプレースホルダーは除外）
+  const plainTextLength = processedMarkdown
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/<!--__MYCRA_EMBED_\d+__-->/g, '')
+    .replace(/\s+/g, '').length;
   const readingTimeMinutes = Math.max(1, Math.ceil(plainTextLength / 500));
 
   return {
-    html: String(file),
+    html,
     toc,
     readingTimeMinutes,
   };
