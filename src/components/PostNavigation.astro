@@ -1,0 +1,95 @@
+---
+import { getCategoryMeta } from '@/lib/categories';
+import { formatJapaneseDate } from '@/lib/site';
+import type { BlogPost } from '@/types/blog';
+
+interface Props {
+  /** 時系列で1つ古い記事（前の記事） */
+  prevPost: BlogPost | null;
+  /** 時系列で1つ新しい記事（次の記事） */
+  nextPost: BlogPost | null;
+}
+
+const { prevPost, nextPost } = Astro.props;
+const prevCategory = prevPost ? getCategoryMeta(prevPost.category) : null;
+const nextCategory = nextPost ? getCategoryMeta(nextPost.category) : null;
+---
+
+{(prevPost || nextPost) && (
+  <nav
+    aria-label="前後の記事"
+    class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2"
+  >
+    {prevPost && prevCategory ? (
+      <a
+        href={`/posts/${prevPost.slug}`}
+        class="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+      >
+        <div class="flex items-center justify-between gap-2 text-xs text-stone-500">
+          <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
+            <svg class="h-3.5 w-3.5 shrink-0 transition-transform group-hover:-translate-x-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span>前の記事</span>
+          </span>
+          <time datetime={prevPost.date}>{formatJapaneseDate(prevPost.date)}</time>
+        </div>
+        <p class="mt-3 line-clamp-2 text-sm sm:text-base font-bold leading-snug text-stone-900 group-hover:text-emerald-700 transition-colors">
+          {prevPost.title}
+        </p>
+        <div class="mt-3.5">
+          <span
+            class:list={[
+              'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+              prevCategory.badgeClass,
+            ]}
+          >
+            {prevCategory.name}
+          </span>
+        </div>
+      </a>
+    ) : (
+      <div class="hidden sm:block" aria-hidden="true" />
+    )}
+
+    {nextPost && nextCategory ? (
+      <a
+        href={`/posts/${nextPost.slug}`}
+        class="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 text-left sm:text-right shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+      >
+        <div class="flex items-center justify-between gap-2 text-xs text-stone-500 sm:flex-row-reverse">
+          <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
+            <span>次の記事</span>
+            <svg class="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </span>
+          <time datetime={nextPost.date}>{formatJapaneseDate(nextPost.date)}</time>
+        </div>
+        <p class="mt-3 line-clamp-2 text-sm sm:text-base font-bold leading-snug text-stone-900 group-hover:text-emerald-700 transition-colors">
+          {nextPost.title}
+        </p>
+        <div class="mt-3.5 sm:flex sm:justify-end">
+          <span
+            class:list={[
+              'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+              nextCategory.badgeClass,
+            ]}
+          >
+            {nextCategory.name}
+          </span>
+        </div>
+      </a>
+    ) : (
+      <div class="hidden sm:block" aria-hidden="true" />
+    )}
+  </nav>
+)}

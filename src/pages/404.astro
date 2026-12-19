@@ -1,0 +1,23 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="ページが見つかりません" description="お探しのページは見つかりませんでした。">
+  <section class="mx-auto max-w-lg rounded-2xl border border-stone-200 bg-white px-6 py-16 text-center shadow-xs">
+    <p class="text-sm font-bold tracking-widest text-emerald-600">404 NOT FOUND</p>
+    <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold text-stone-900">
+      ページが見つかりません
+    </h1>
+    <p class="mt-3 text-sm leading-relaxed text-stone-600">
+      お探しの記事は削除されたか、URL（スラッグ）が変更された可能性があります。
+    </p>
+    <div class="mt-8">
+      <a
+        href="/"
+        class="inline-flex items-center rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+      >
+        トップページへ戻る
+      </a>
+    </div>
+  </section>
+</BaseLayout>

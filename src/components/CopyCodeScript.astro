@@ -1,0 +1,92 @@
+<!-- コードブロックのコピーボタン動作およびPC目次の現在地ハイライト -->
+<script>
+  /**
+   * クリップボードへのコピー処理（非HTTPS環境向けフォールバック付き）
+   */
+  async function copyTextToClipboard(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  // すべてのコピーボタンにクリックイベントを設定
+  const copyButtons = document.querySelectorAll<HTMLButtonElement>('[data-copy-code]');
+  copyButtons.forEach((button) => {
+    let resetTimer: number | undefined;
+
+    button.addEventListener('click', async () => {
+      const wrapper = button.closest('.code-block-wrapper');
+      const codeEl = wrapper?.querySelector('pre code');
+      const text = codeEl?.textContent ?? '';
+      if (!text) return;
+
+      const ok = await copyTextToClipboard(text.trimEnd());
+      const labelEl = button.querySelector('.copy-code-label');
+
+      if (ok && labelEl) {
+        button.setAttribute('data-copied', 'true');
+        labelEl.textContent = 'コピーしました！';
+        if (resetTimer) window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          button.removeAttribute('data-copied');
+          labelEl.textContent = 'コピー';
+        }, 2000);
+      }
+    });
+  });
+
+  // PC表示時の目次アクティブ見出しハイライト
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+  if (tocLinks.length > 0 && 'IntersectionObserver' in window) {
+    const linkById = new Map<string, HTMLAnchorElement>();
+    const headings: HTMLElement[] = [];
+
+    for (const link of tocLinks) {
+      const id = link.dataset.tocLink;
+      if (!id) continue;
+      const heading = document.getElementById(id);
+      if (heading) {
+        linkById.set(id, link);
+        headings.push(heading);
+      }
+    }
+
+    const setActiveLink = (activeId: string) => {
+      for (const [id, link] of linkById.entries()) {
+        if (id === activeId) {
+          link.classList.add('border-emerald-600', 'text-emerald-700', 'font-semibold');
+          link.classList.remove('border-transparent');
+        } else {
+          link.classList.remove('border-emerald-600', 'text-emerald-700', 'font-semibold');
+          link.classList.add('border-transparent');
+        }
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting);
+        if (visible?.target.id) {
+          setActiveLink(visible.target.id);
+        }
+      },
+      { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
+    );
+
+    headings.forEach((h) => observer.observe(h));
+  }
+</script>

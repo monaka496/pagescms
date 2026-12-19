@@ -1,0 +1,6 @@
+# Allow all search engines and major AI crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, etc.)
+User-agent: *
+Allow: /
+
+# Update the Sitemap URL to your production domain when deploying
+Sitemap: https://example.pages.dev/sitemap-index.xml

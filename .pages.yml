@@ -1,0 +1,65 @@
+media:
+  input: public/images/uploads
+  output: /images/uploads
+
+content:
+  - name: posts
+    label: 記事
+    type: collection
+    path: src/content/blog
+    filename: "{fields.slug}.md"
+    view:
+      fields: [title, category, pubDate, draft]
+      primary: title
+      sort: [pubDate, title]
+      default:
+        sort: pubDate
+        order: desc
+    fields:
+      - name: title
+        label: タイトル
+        type: string
+        required: true
+      - name: slug
+        label: URLスラッグ
+        type: string
+        required: true
+        description: "記事URL（/posts/スラッグ）に使われる半角英数字とハイフン（例: iron-golem-farm）"
+      - name: pubDate
+        label: 公開日
+        type: date
+        required: true
+      - name: updatedDate
+        label: 最終更新日
+        type: date
+        required: false
+      - name: category
+        label: カテゴリ
+        type: select
+        required: true
+        default: サバイバル
+        options:
+          values:
+            - サバイバル
+            - 自動化装置
+            - 建築
+            - コマンド
+            - サーバー構築
+      - name: tags
+        label: タグ
+        type: string
+        list: true
+      - name: description
+        label: 概要・メタディスクリプション
+        type: text
+      - name: draft
+        label: 下書き
+        type: boolean
+        default: false
+      - name: image
+        label: アイキャッチ画像
+        type: image
+        required: false
+      - name: body
+        label: 本文
+        type: rich-text

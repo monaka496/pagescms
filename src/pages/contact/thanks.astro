@@ -1,0 +1,74 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="お問い合わせありがとうございます"
+  description={`${SITE_CONFIG.title}へのお問い合わせ送信完了ページです。`}
+  noindex={true}
+>
+  <div data-pagefind-ignore="all">
+    <!-- パンくずリスト -->
+    <nav aria-label="パンくずリスト" class="mb-5 flex flex-wrap items-center gap-1.5 text-xs sm:text-sm text-stone-500">
+      <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span>ホーム</span>
+      </a>
+      <svg class="h-3.5 w-3.5 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path
+          fill-rule="evenodd"
+          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+          clip-rule="evenodd"
+        />
+      </svg>
+      <a href="/contact" class="hover:text-emerald-700 transition-colors">お問い合わせ</a>
+      <svg class="h-3.5 w-3.5 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path
+          fill-rule="evenodd"
+          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+          clip-rule="evenodd"
+        />
+      </svg>
+      <span class="font-medium text-stone-700">送信完了</span>
+    </nav>
+
+    <!-- 送信完了カード -->
+    <section class="rounded-2xl border border-stone-200 bg-white px-6 py-12 sm:px-10 sm:py-16 text-center shadow-xs">
+      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+
+      <h1 class="mt-5 text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+        お問い合わせありがとうございます
+      </h1>
+
+      <p class="mx-auto mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-stone-600">
+        メッセージを受け付けました。内容を確認のうえ、必要に応じてご連絡いたします。
+      </p>
+
+      <div class="mt-8 flex flex-col sm:flex-row justify-center items-center gap-4">
+        <a
+          href="/"
+          class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+        >
+          <span>トップページへ戻る</span>
+        </a>
+        <a
+          href="/#articles"
+          class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-6 py-3 text-sm font-medium text-stone-700 shadow-xs hover:border-emerald-300 hover:bg-stone-50 hover:text-emerald-800 transition-colors"
+        >
+          <span>記事一覧を見る</span>
+        </a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,67 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+---
+
+<section
+  aria-label="この記事を書いた人"
+  data-pagefind-ignore="all"
+  class="mt-8 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
+>
+  <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+    <img
+      src={SITE_CONFIG.authorAvatar}
+      alt={SITE_CONFIG.author}
+      width="72"
+      height="72"
+      loading="lazy"
+      decoding="async"
+      class="h-16 w-16 shrink-0 rounded-full object-cover border-2 border-emerald-200 shadow-xs"
+    />
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 border border-emerald-200/80">
+          この記事を書いた人
+        </span>
+        <p class="text-base font-bold text-stone-900">{SITE_CONFIG.author}</p>
+      </div>
+      <p class="mt-1.5 text-xs sm:text-sm leading-relaxed text-stone-600">
+        マインクラフト統合版を中心に、サバイバル拠点づくり・自動化装置の検証・コマンド備忘録を「{SITE_CONFIG.title}」で発信しています。
+      </p>
+      <div class="mt-2.5 flex flex-wrap items-center gap-3 text-xs font-medium">
+        <a href="/about" class="text-emerald-700 hover:text-emerald-900 hover:underline">
+          プロフィール詳細 →
+        </a>
+        {SITE_CONFIG.snsLinks.x && (
+          <a
+            href={SITE_CONFIG.snsLinks.x}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-stone-500 hover:text-stone-900 transition-colors"
+          >
+            X
+          </a>
+        )}
+        {SITE_CONFIG.snsLinks.mastodon && (
+          <a
+            href={SITE_CONFIG.snsLinks.mastodon}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-stone-500 hover:text-[#6364FF] transition-colors"
+          >
+            Mastodon
+          </a>
+        )}
+        {SITE_CONFIG.snsLinks.bluesky && (
+          <a
+            href={SITE_CONFIG.snsLinks.bluesky}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-stone-500 hover:text-[#0085FF] transition-colors"
+          >
+            Bluesky
+          </a>
+        )}
+      </div>
+    </div>
+  </div>
+</section>

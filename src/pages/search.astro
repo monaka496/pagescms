@@ -1,0 +1,139 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="記事を検索"
+  description={`${SITE_CONFIG.title}の記事をタイトル・本文・タグからキーワード検索できます。`}
+>
+  <div data-pagefind-ignore="all">
+    <!-- パンくずリスト -->
+    <nav aria-label="パンくずリスト" class="mb-5 flex items-center gap-1.5 text-xs sm:text-sm text-stone-500">
+      <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span>ホーム</span>
+      </a>
+      <svg class="h-3.5 w-3.5 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path
+          fill-rule="evenodd"
+          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+          clip-rule="evenodd"
+        />
+      </svg>
+      <span class="font-medium text-stone-700">サイト内検索</span>
+    </nav>
+
+    <section class="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8 shadow-xs">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </span>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+            記事を検索
+          </h1>
+          <p class="mt-0.5 text-xs sm:text-sm text-stone-500">
+            タイトル・本文・カテゴリ・タグから記事を高速に検索できます
+          </p>
+        </div>
+      </div>
+
+      <!-- Pagefind UI マウント領域 -->
+      <div id="pagefind-search" class="mt-6"></div>
+
+      <!-- 開発モード時（インデックス未生成時）の案内 -->
+      <div
+        id="pagefind-fallback"
+        class="mt-6 hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs sm:text-sm leading-relaxed text-amber-900"
+      >
+        <p class="font-semibold">検索インデックスがまだ読み込めません</p>
+        <p class="mt-1">
+          Pagefind の検索インデックスは <code>npm run build</code> 実行時に生成されます。ローカルで検索機能を試す場合は、<code>npm run build</code> のあとに <code>npm run preview</code> でプレビューサーバーを起動してアクセスしてください。
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
+  <style is:global>
+    :root {
+      --pagefind-ui-scale: 0.95;
+      --pagefind-ui-primary: #059669;
+      --pagefind-ui-text: #292524;
+      --pagefind-ui-background: #ffffff;
+      --pagefind-ui-border: #e7e5e4;
+      --pagefind-ui-tag: #f5f5f4;
+      --pagefind-ui-border-width: 1px;
+      --pagefind-ui-border-radius: 12px;
+      --pagefind-ui-font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    }
+    .pagefind-ui__search-input {
+      background-color: #fafaf9 !important;
+    }
+    .pagefind-ui__search-input:focus {
+      background-color: #ffffff !important;
+      border-color: #10b981 !important;
+      outline: none !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+    }
+  </style>
+
+  <script is:inline>
+    (function initPagefindSearch() {
+      const mountEl = document.getElementById('pagefind-search');
+      const fallbackEl = document.getElementById('pagefind-fallback');
+      if (!mountEl) return;
+
+      const script = document.createElement('script');
+      script.src = '/pagefind/pagefind-ui.js';
+      script.onload = function () {
+        if (typeof window.PagefindUI !== 'function') {
+          if (fallbackEl) fallbackEl.classList.remove('hidden');
+          return;
+        }
+        new window.PagefindUI({
+          element: '#pagefind-search',
+          showSubResults: true,
+          showImages: false,
+          resetStyles: false,
+          translations: {
+            placeholder: 'キーワードを入力（例: サバイバル、コマンド、建築）',
+            clear_search: 'クリア',
+            load_more: 'さらに表示',
+            search_label: 'サイト内検索',
+            filters_label: '絞り込み',
+            zero_results: '「[SEARCH_TERM]」に一致する記事は見つかりませんでした。',
+            many_results: '「[SEARCH_TERM]」に一致する記事が [COUNT] 件見つかりました',
+            one_result: '「[SEARCH_TERM]」に一致する記事が 1 件見つかりました',
+            searching: '検索中...',
+          },
+        });
+
+        // URLクエリ ?q=... が指定されていれば自動入力
+        const query = new URLSearchParams(window.location.search).get('q');
+        const input = mountEl.querySelector('input.pagefind-ui__search-input');
+        if (query && input) {
+          input.value = query;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      };
+      script.onerror = function () {
+        if (fallbackEl) fallbackEl.classList.remove('hidden');
+      };
+      document.head.appendChild(script);
+    })();
+  </script>
+</BaseLayout>

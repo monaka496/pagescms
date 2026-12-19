@@ -1,0 +1,60 @@
+name: SNS Auto Post (X / Mastodon / Bluesky)
+
+on:
+  # GitHub Actions 画面からの手動実行（テスト投稿や特定スラッグ指定に便利）
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: '投稿対象の記事スラッグ（空欄の場合は最新の公開記事1件を対象）'
+        required: false
+        default: ''
+      dry_run:
+        description: '実際にSNSへ投稿せず、生成メッセージの確認のみ行う'
+        type: boolean
+        required: false
+        default: true
+
+  # 新規記事（src/content/blog/*.md）の追加時に自動起動したい場合はコメントを外してください
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - 'src/content/blog/*.md'
+
+permissions:
+  contents: read
+
+jobs:
+  post-to-sns:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Post article to SNS
+        env:
+          # サイト設定（GitHub Secrets に登録）
+          SITE_URL: ${{ secrets.SITE_URL }}
+
+          # X (Twitter) API v2（OAuth 1.0a）
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+
+          # Mastodon API
+          MASTODON_INSTANCE_URL: ${{ secrets.MASTODON_INSTANCE_URL }}
+          MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
+
+          # Bluesky (AT Protocol)
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+
+          # 実行オプション
+          TARGET_SLUG: ${{ github.event.inputs.slug || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
+        run: node scripts/post-to-sns.mjs

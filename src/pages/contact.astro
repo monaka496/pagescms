@@ -1,0 +1,155 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+
+const formEndpoint = SITE_CONFIG.ssgformEndpoint;
+const isPlaceholderEndpoint = !formEndpoint || formEndpoint.includes('YOUR_FORM_ID');
+---
+
+<BaseLayout
+  title="お問い合わせ"
+  description={`${SITE_CONFIG.title}へのお問い合わせフォームです。記事の内容に関するご質問や誤字脱字の報告などをお送りいただけます。`}
+>
+  <!-- パンくずリスト -->
+  <nav aria-label="パンくずリスト" class="mb-5 flex items-center gap-1.5 text-xs sm:text-sm text-stone-500">
+    <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">
+      <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path
+          fill-rule="evenodd"
+          d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"
+          clip-rule="evenodd"
+        />
+      </svg>
+      <span>ホーム</span>
+    </a>
+    <svg class="h-3.5 w-3.5 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path
+        fill-rule="evenodd"
+        d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+        clip-rule="evenodd"
+      />
+    </svg>
+    <span class="font-medium text-stone-700">お問い合わせ</span>
+  </nav>
+
+  <div class="space-y-6">
+    <header class="mb-8 rounded-2xl border border-stone-200 bg-white p-6 sm:p-8 shadow-xs">
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+        お問い合わせ
+      </h1>
+      <p class="mt-3 text-sm sm:text-base leading-relaxed text-stone-600">
+        記事の内容に関するご質問、装置の仕様変更・誤字脱字の報告、その他ご連絡は以下のフォームよりお気軽にお送りください。
+      </p>
+
+      <!-- 非公式ファンブログである旨の注記 -->
+      <div class="mt-5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-4 text-xs sm:text-sm leading-relaxed text-emerald-950">
+        <p class="font-semibold text-emerald-900">ご注意（非公式ファンブログについて）</p>
+        <p class="mt-1 text-emerald-900/90">
+          当サイト（{SITE_CONFIG.title}）は個人（{SITE_CONFIG.author}）が運営する<strong>マインクラフトの非公式ファンブログ</strong>であり、Mojang AB および Microsoft とは一切関係ありません。ゲーム本体の不具合やアカウントトラブル等につきましては、公式サポートへお問い合わせください。
+        </p>
+      </div>
+
+      {isPlaceholderEndpoint && (
+        <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900">
+          <p class="font-semibold">フォーム送信先が仮設定のままです</p>
+          <p class="mt-1">
+            <code>.env</code> の <code>PUBLIC_SSGFORM_ENDPOINT</code> または <code>src/config/site.ts</code> の <code>ssgformEndpoint</code> を、<a href="https://ssgform.com/" target="_blank" rel="noopener noreferrer" class="underline font-medium">SSGform</a> で発行したエンドポイントURLへ差し替えてご利用ください。
+          </p>
+        </div>
+      )}
+    </header>
+
+    <section class="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8 shadow-xs">
+      <!--
+        SSGform 送信後のリダイレクト先について:
+        SSGform 管理画面のフォーム設定にて「サンクスページURL（リダイレクト先）」へ
+        https://minecraft.monaka.dev/contact/thanks を設定すると、送信完了後に自サイトの /contact/thanks へ遷移します。
+      -->
+      <form action={formEndpoint} method="POST" class="space-y-6">
+        <!-- お名前 -->
+        <div>
+          <label for="contact-name" class="block text-sm font-semibold text-stone-800">
+            お名前 <span class="ml-1 text-xs font-medium text-rose-600">必須</span>
+          </label>
+          <input
+            id="contact-name"
+            name="お名前"
+            type="text"
+            required
+            autocomplete="name"
+            placeholder="ニックネーム可（例：マイクラ太郎）"
+            class="mt-2 block w-full rounded-xl border border-stone-300 bg-stone-50/40 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+
+        <!-- メールアドレス -->
+        <div>
+          <label for="contact-email" class="block text-sm font-semibold text-stone-800">
+            メールアドレス <span class="ml-1 text-xs font-medium text-rose-600">必須</span>
+          </label>
+          <input
+            id="contact-email"
+            name="メールアドレス"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="example@email.com"
+            class="mt-2 block w-full rounded-xl border border-stone-300 bg-stone-50/40 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+
+        <!-- お問い合わせ種別 -->
+        <div>
+          <label for="contact-type" class="block text-sm font-semibold text-stone-800">
+            お問い合わせ種別 <span class="ml-1 text-xs font-medium text-rose-600">必須</span>
+          </label>
+          <select
+            id="contact-type"
+            name="お問い合わせ種別"
+            required
+            class="mt-2 block w-full rounded-xl border border-stone-300 bg-stone-50/40 px-4 py-2.5 text-sm text-stone-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          >
+            <option value="記事の内容について">記事の内容について</option>
+            <option value="誤字脱字の報告">誤字脱字の報告</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+
+        <!-- メッセージ内容 -->
+        <div>
+          <label for="contact-message" class="block text-sm font-semibold text-stone-800">
+            メッセージ内容 <span class="ml-1 text-xs font-medium text-rose-600">必須</span>
+          </label>
+          <textarea
+            id="contact-message"
+            name="メッセージ内容"
+            rows="6"
+            required
+            placeholder="お問い合わせ内容をご記入ください（記事のタイトルやURLを併記いただけるとスムーズです）"
+            class="mt-2 block w-full rounded-xl border border-stone-300 bg-stone-50/40 px-4 py-3 text-sm leading-relaxed text-stone-900 placeholder:text-stone-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          ></textarea>
+        </div>
+
+        <!-- プライバシーポリシー案内 -->
+        <p class="text-xs leading-relaxed text-stone-500">
+          送信いただいた個人情報は、お問い合わせへの回答のみに利用します。詳しくは
+          <a href="/privacy" class="text-emerald-700 underline hover:text-emerald-900">プライバシーポリシー</a>
+          をご確認ください。フォーム送信には SSGform を利用しています。
+        </p>
+
+        <!-- 送信ボタン -->
+        <div>
+          <button
+            type="submit"
+            class="inline-flex w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-8 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 active:scale-[0.99]"
+          >
+            <span>送信する</span>
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M3.105 2.289a.75.75 0 00-.826.95l1.414 4.925A1.5 1.5 0 005.135 9.25h6.115a.75.75 0 010 1.5H5.135a1.5 1.5 0 00-1.442 1.086l-1.414 4.926a.75.75 0 00.826.95 28.896 28.896 0 0015.293-7.154.75.75 0 000-1.115A28.897 28.897 0 003.105 2.289z" />
+            </svg>
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,103 @@
+---
+import { getCategoryMeta } from '@/lib/categories';
+import { formatJapaneseDate } from '@/lib/site';
+import type { BlogPost } from '@/types/blog';
+
+interface Props {
+  /** 現在表示中の記事 */
+  currentPost: BlogPost;
+  /** 公開記事一覧 */
+  allPosts: BlogPost[];
+  /** 最大表示件数（デフォルト4件） */
+  limit?: number;
+}
+
+const { currentPost, allPosts, limit = 4 } = Astro.props;
+
+const currentTags = new Set(currentPost.tags.map((t) => t.toLowerCase()));
+
+// 同じ Category（+3点）または共通の Tags（1タグにつき+2点）を持つ公開記事を優先抽出
+const relatedPosts = allPosts
+  .filter((candidate) => candidate.slug !== currentPost.slug)
+  .map((candidate) => {
+    let score = 0;
+    if (candidate.categorySlug === currentPost.categorySlug) {
+      score += 3;
+    }
+    for (const tag of candidate.tags) {
+      if (currentTags.has(tag.toLowerCase())) {
+        score += 2;
+      }
+    }
+    return { post: candidate, score };
+  })
+  .filter((entry) => entry.score > 0)
+  .sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return b.post.date.localeCompare(a.post.date);
+  })
+  .slice(0, limit)
+  .map((entry) => entry.post);
+---
+
+{relatedPosts.length > 0 && (
+  <section
+    aria-label="関連記事"
+    data-pagefind-ignore="all"
+    class="mt-12"
+  >
+    <div class="mb-5 flex items-center gap-2">
+      <span class="inline-block h-5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+      <h2 class="text-lg sm:text-xl font-bold text-stone-900">関連記事</h2>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      {relatedPosts.map((related) => {
+        const categoryMeta = getCategoryMeta(related.category);
+        const thumbnailUrl =
+          related.thumbnail || related.coverImage || related.firstImage || `/og/${related.slug}.png`;
+        return (
+          <article class="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md">
+            <a
+              href={`/posts/${related.slug}`}
+              class="block aspect-[1200/630] w-full overflow-hidden bg-[#E8F5E9]"
+            >
+              <img
+                src={thumbnailUrl}
+                alt={related.title}
+                width="1200"
+                height="630"
+                loading="lazy"
+                decoding="async"
+                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </a>
+            <div class="flex flex-1 flex-col p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span
+                  class:list={[
+                    'inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold',
+                    categoryMeta.badgeClass,
+                  ]}
+                >
+                  {categoryMeta.name}
+                </span>
+                <time datetime={related.date} class="text-stone-500">
+                  {formatJapaneseDate(related.date)}
+                </time>
+              </div>
+              <h3 class="mt-2.5 text-sm sm:text-base font-bold leading-snug text-stone-900">
+                <a
+                  href={`/posts/${related.slug}`}
+                  class="line-clamp-2 transition-colors group-hover:text-emerald-700"
+                >
+                  {related.title}
+                </a>
+              </h3>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+)}

@@ -1,0 +1,97 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="プライバシーポリシー"
+  description={`${SITE_CONFIG.title}における個人情報の取り扱い、アクセス解析、広告配信、Cookieの利用、および免責事項について記載しています。`}
+>
+  <!-- パンくずリスト -->
+  <nav aria-label="パンくずリスト" class="mb-5 flex items-center gap-1.5 text-xs sm:text-sm text-stone-500">
+    <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">
+      <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path
+          fill-rule="evenodd"
+          d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"
+          clip-rule="evenodd"
+        />
+      </svg>
+      <span>ホーム</span>
+    </a>
+    <svg class="h-3.5 w-3.5 shrink-0 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path
+        fill-rule="evenodd"
+        d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+        clip-rule="evenodd"
+      />
+    </svg>
+    <span class="font-medium text-stone-700">プライバシーポリシー</span>
+  </nav>
+
+  <article class="rounded-2xl border border-stone-200 bg-white p-6 sm:p-10 shadow-xs">
+    <header class="border-b border-stone-200 pb-6">
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+        プライバシーポリシー・免責事項
+      </h1>
+      <p class="mt-3 text-sm leading-relaxed text-stone-600">
+        {SITE_CONFIG.title}（以下「当サイト」）における利用者の個人情報の取り扱い、アクセス解析・広告配信・Cookieの利用、および免責事項について以下のとおり定めます。
+      </p>
+    </header>
+
+    <div class="article-prose mt-8">
+      <h2>1. 個人情報の利用目的</h2>
+      <p>
+        当サイトでは、<a href="/contact">お問い合わせフォーム</a>（SSGform を利用）を通じて、お名前（ニックネーム含む）やメールアドレス等の個人情報をご入力いただく場合があります。
+      </p>
+      <p>
+        取得した個人情報は、お問い合わせへの回答や必要なご連絡のみに利用し、これらの目的以外では利用いたしません。また、法令に基づく開示要請がある場合を除き、ご本人の同意なく第三者へ提供することはありません。
+      </p>
+
+      <h2>2. アクセス解析ツールについて</h2>
+      <p>
+        当サイトでは、サイトの利用状況把握およびコンテンツ改善のため、Googleによるアクセス解析ツール「Google Analytics」等を利用する場合があります。
+      </p>
+      <p>
+        これらのアクセス解析ツールはトラフィックデータ収集のために Cookie（クッキー）を使用します。収集されるデータは匿名であり、個人を特定するものではありません。Cookie を無効にすることでデータ収集を拒否できますので、お使いのブラウザ設定をご確認ください。Google のデータ利用に関する詳細は、
+        <a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer">
+          Google のサービスを使用するサイトやアプリから収集した情報の Google による使用
+        </a>
+        をご参照ください。
+      </p>
+
+      <h2>3. 広告配信および Cookie の利用について</h2>
+      <p>
+        当サイトでは、将来的に Google AdSense 等の第三者配信による広告サービスを導入する場合があります。広告配信事業者は、利用者の興味に応じたパーソナライズ広告を表示するため、当サイトや他サイトへのアクセスに関する情報（Cookie）を使用することがあります。
+      </p>
+      <p>
+        パーソナライズ広告は、Google の
+        <a href="https://adssettings.google.com/authenticated" target="_blank" rel="noopener noreferrer">
+          広告設定
+        </a>
+        またはブラウザの Cookie 無効化設定によりオプトアウトできます。
+      </p>
+
+      <h2>4. 免責事項（非公式ファンブログ表記）</h2>
+      <p>
+        当サイトは個人（{SITE_CONFIG.author}）が運営する<strong>マインクラフトの非公式ファンブログ</strong>です。Mojang AB および Microsoft とは一切関係なく、公式の承認・後援を受けたものではありません。記事内で言及されるゲーム名・商標・著作権等は各権利所有者に帰属します。
+      </p>
+      <p>
+        当サイトに掲載する情報（自動化装置の設計・コマンド・サーバー設定等）については、可能な限り正確な内容を記載するよう努めておりますが、マインクラフトのアップデートに伴う仕様変更等により、動作や正確性を完全に保証するものではありません。当サイトの情報を利用したことによって生じた損害・ワールドデータの破損等について、当サイトは一切の責任を負いかねますので、作業前には必ずワールドのバックアップをお取りください。
+      </p>
+      <p>
+        当サイトからリンクやバナーなどによって外部サイトへ移動された場合、移動先サイトで提供される情報・サービス等についても責任を負いません。
+      </p>
+
+      <h2>5. 著作権について</h2>
+      <p>
+        当サイトに掲載している文章・オリジナル画像・図解等の無断転載はご遠慮ください。引用される場合は、出典元として当サイト名および該当記事へのリンクを明記してください。
+      </p>
+
+      <h2>6. プライバシーポリシーの変更・お問い合わせ</h2>
+      <p>
+        本ポリシーの内容は、法令の改正や運営方針の見直し等に応じて、予告なく変更されることがあります。本ポリシーに関するご質問や個人情報の削除依頼等は、<a href="/contact">お問い合わせページ</a>よりご連絡ください。
+      </p>
+    </div>
+  </article>
+</BaseLayout>

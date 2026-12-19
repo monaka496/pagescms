@@ -1,0 +1,17 @@
+# ビルド成果物
+dist/
+.astro/
+
+# 依存パッケージ
+node_modules/
+
+# 環境変数（秘密鍵を含むためコミットしない）
+.env
+.env.local
+.env.production
+
+# OS・エディタ関連
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

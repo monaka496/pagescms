@@ -1,0 +1,54 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+
+const currentYear = new Date().getFullYear();
+---
+
+<footer class="mt-16 border-t border-stone-200 bg-white">
+  <div class="mx-auto max-w-5xl px-4 sm:px-6 py-10">
+    <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+      <!-- サイト情報 -->
+      <div class="max-w-md">
+        <a href="/" class="inline-flex items-center gap-2 font-extrabold text-stone-900">
+          <img src={SITE_CONFIG.favicon} alt="" width="24" height="24" class="h-6 w-6 rounded-sm" />
+          <span class="text-base">{SITE_CONFIG.title}</span>
+        </a>
+        <p class="mt-2 text-xs sm:text-sm leading-relaxed text-stone-500">
+          {SITE_CONFIG.tagline}
+        </p>
+      </div>
+
+      <!-- フッターリンク（お問い合わせ・プライバシーポリシー・RSS） -->
+      <nav aria-label="フッターナビゲーション" class="sm:text-right">
+        <ul class="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm font-medium">
+          <li>
+            <a href="/contact" class="text-stone-600 hover:text-emerald-700 transition-colors">
+              お問い合わせ
+            </a>
+          </li>
+          <li>
+            <a href="/privacy" class="text-stone-600 hover:text-emerald-700 transition-colors">
+              プライバシーポリシー
+            </a>
+          </li>
+          <li>
+            <a
+              href="/rss.xml"
+              class="inline-flex items-center gap-1.5 text-stone-600 hover:text-emerald-700 transition-colors"
+            >
+              <svg class="h-4 w-4 text-amber-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path d="M3.75 3a.75.75 0 00-.75.75v.5c0 .414.336.75.75.75H4c6.075 0 11 4.925 11 11v.25c0 .414.336.75.75.75h.5a.75.75 0 00.75-.75V16C17 8.82 11.18 3 4 3h-.25z" />
+                <path d="M3 8.75A.75.75 0 013.75 8H4a8 8 0 018 8v.25a.75.75 0 01-.75.75h-.5a.75.75 0 01-.75-.75V16a6 6 0 00-6-6h-.25A.75.75 0 013 9.25v-.5zM7 15a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+              <span>RSS</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="mt-8 border-t border-stone-100 pt-6 text-xs text-stone-400">
+      <p>&copy; {currentYear} {SITE_CONFIG.title}. All rights reserved.</p>
+    </div>
+  </div>
+</footer>

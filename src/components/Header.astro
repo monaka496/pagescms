@@ -1,0 +1,357 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+import { PRESET_CATEGORIES } from '@/lib/categories';
+
+const currentPath = Astro.url.pathname;
+const isSearchActive = currentPath === '/search' || currentPath === '/search/';
+const isAboutActive = currentPath === '/about' || currentPath === '/about/';
+const isCategoryActive = currentPath.startsWith('/category/');
+---
+
+<header class="sticky top-0 z-40 border-b border-stone-200/90 bg-white/95 backdrop-blur-md">
+  <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 h-16">
+    <!-- サイトロゴ・タイトル -->
+    <a href="/" class="group flex items-center gap-2.5 shrink-0">
+      <img
+        src={SITE_CONFIG.favicon}
+        alt=""
+        width="32"
+        height="32"
+        class="h-8 w-8 rounded-md shadow-xs transition-transform group-hover:scale-105"
+      />
+      <div class="flex flex-col leading-tight">
+        <span class="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900 group-hover:text-emerald-700 transition-colors">
+          {SITE_CONFIG.title}
+        </span>
+        <span class="hidden sm:block text-[11px] text-stone-500">
+          マイクラ統合版サバイバル・自動化装置・建築ログ
+        </span>
+      </div>
+    </a>
+
+    <!-- PC用ナビゲーション（検索・ABOUT・カテゴリ プルダウンの3要素） -->
+    <nav aria-label="メインナビゲーション" class="hidden md:flex items-center gap-2">
+      <!-- 1. 検索 -->
+      <a
+        href="/search"
+        class:list={[
+          'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors',
+          isSearchActive
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'text-stone-700 hover:bg-stone-100 hover:text-stone-900',
+        ]}
+      >
+        <svg class="h-4 w-4 shrink-0 text-stone-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span>検索</span>
+      </a>
+
+      <!-- 2. ABOUT -->
+      <a
+        href="/about"
+        class:list={[
+          'inline-flex items-center rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors',
+          isAboutActive
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'text-stone-700 hover:bg-stone-100 hover:text-stone-900',
+        ]}
+      >
+        ABOUT
+      </a>
+
+      <!-- 3. カテゴリ（ホバー＆クリック両対応プルダウン） -->
+      <div class="group relative" id="desktop-category-dropdown">
+        <button
+          type="button"
+          id="desktop-category-trigger"
+          aria-expanded="false"
+          aria-haspopup="true"
+          aria-controls="desktop-category-menu"
+          class:list={[
+            'inline-flex cursor-pointer items-center gap-1 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors',
+            isCategoryActive
+              ? 'bg-emerald-50 text-emerald-800'
+              : 'text-stone-700 hover:bg-stone-100 hover:text-stone-900',
+          ]}
+        >
+          <span>カテゴリ</span>
+          <svg
+            id="desktop-category-chevron"
+            class="h-4 w-4 text-stone-500 transition-transform duration-150 group-hover:rotate-180"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+
+        <div
+          id="desktop-category-menu"
+          class="invisible absolute right-0 top-full pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+        >
+          <div class="w-52 rounded-2xl border border-stone-200 bg-white p-2 shadow-lg">
+            <a
+              href="/"
+              class:list={[
+                'block rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
+                currentPath === '/'
+                  ? 'bg-emerald-50 text-emerald-800'
+                  : 'text-stone-700 hover:bg-stone-100',
+              ]}
+            >
+              すべての記事
+            </a>
+            <div class="my-1 border-t border-stone-100" />
+            {PRESET_CATEGORIES.map((cat) => {
+              const href = `/category/${cat.slug}`;
+              const isActive = currentPath === href || currentPath === `${href}/`;
+              return (
+                <a
+                  href={href}
+                  class:list={[
+                    'block rounded-xl px-3 py-2 text-sm transition-colors',
+                    isActive
+                      ? 'bg-emerald-50 font-semibold text-emerald-800'
+                      : 'text-stone-700 hover:bg-stone-100 hover:text-stone-900',
+                  ]}
+                >
+                  {cat.name}
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- モバイル用アクション（検索アイコン + ハンバーガーアイコン） -->
+    <div class="flex items-center gap-2 md:hidden">
+      <a
+        href="/search"
+        aria-label="記事を検索"
+        class:list={[
+          'inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors',
+          isSearchActive
+            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50',
+        ]}
+      >
+        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+            clip-rule="evenodd"
+          />
+        </svg>
+      </a>
+
+      <button
+        type="button"
+        id="mobile-menu-toggle"
+        aria-label="メニューを開く"
+        aria-expanded="false"
+        aria-controls="mobile-menu-panel"
+        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-50"
+      >
+        <!-- ハンバーガーアイコン（3本線） -->
+        <svg
+          id="mobile-menu-icon-open"
+          class="h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+        </svg>
+
+        <!-- 閉じるアイコン（×） -->
+        <svg
+          id="mobile-menu-icon-close"
+          class="hidden h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- モバイル用ドロワーメニュー（検索・ABOUT・カテゴリアコーディオンの3要素） -->
+  <nav
+    id="mobile-menu-panel"
+    aria-label="モバイルナビゲーション"
+    class="hidden border-t border-stone-200 bg-white px-4 py-4 shadow-lg md:hidden"
+  >
+    <div class="space-y-1.5">
+      <!-- 1. 検索 -->
+      <a
+        href="/search"
+        class:list={[
+          'flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
+          isSearchActive
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'text-stone-800 hover:bg-stone-100',
+        ]}
+      >
+        <svg class="h-4 w-4 text-stone-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span>検索</span>
+      </a>
+
+      <!-- 2. ABOUT -->
+      <a
+        href="/about"
+        class:list={[
+          'block rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
+          isAboutActive
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'text-stone-800 hover:bg-stone-100',
+        ]}
+      >
+        ABOUT
+      </a>
+
+      <!-- 3. カテゴリ（アコーディオン展開） -->
+      <details class="group rounded-xl border border-stone-100 bg-stone-50/70" open={isCategoryActive}>
+        <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-100">
+          <span>カテゴリ</span>
+          <svg
+            class="h-4 w-4 text-stone-500 transition-transform duration-150 group-open:rotate-180"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </summary>
+        <div class="space-y-1 px-2 pb-2.5 pt-1">
+          <a
+            href="/"
+            class:list={[
+              'block rounded-lg px-3 py-2 text-sm transition-colors',
+              currentPath === '/'
+                ? 'bg-emerald-50 font-semibold text-emerald-800'
+                : 'text-stone-700 hover:bg-white',
+            ]}
+          >
+            すべての記事
+          </a>
+          {PRESET_CATEGORIES.map((cat) => {
+            const href = `/category/${cat.slug}`;
+            const isActive = currentPath === href || currentPath === `${href}/`;
+            return (
+              <a
+                href={href}
+                class:list={[
+                  'block rounded-lg px-3 py-2 text-sm transition-colors',
+                  isActive
+                    ? 'bg-emerald-50 font-semibold text-emerald-800'
+                    : 'text-stone-700 hover:bg-white',
+                ]}
+              >
+                {cat.name}
+              </a>
+            );
+          })}
+        </div>
+      </details>
+    </div>
+  </nav>
+</header>
+
+<script>
+  // モバイル用ハンバーガーメニュー開閉
+  const toggleBtn = document.getElementById('mobile-menu-toggle');
+  const menuPanel = document.getElementById('mobile-menu-panel');
+  const openIcon = document.getElementById('mobile-menu-icon-open');
+  const closeIcon = document.getElementById('mobile-menu-icon-close');
+
+  if (toggleBtn && menuPanel && openIcon && closeIcon) {
+    const setOpen = (isOpen: boolean) => {
+      toggleBtn.setAttribute('aria-expanded', String(isOpen));
+      toggleBtn.setAttribute('aria-label', isOpen ? 'メニューを閉じる' : 'メニューを開く');
+      menuPanel.classList.toggle('hidden', !isOpen);
+      openIcon.classList.toggle('hidden', isOpen);
+      closeIcon.classList.toggle('hidden', !isOpen);
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      const current = toggleBtn.getAttribute('aria-expanded') === 'true';
+      setOpen(!current);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && toggleBtn.getAttribute('aria-expanded') === 'true') {
+        setOpen(false);
+        toggleBtn.focus();
+      }
+    });
+  }
+
+  // PC用カテゴリプルダウンのクリック開閉補助
+  const dropdown = document.getElementById('desktop-category-dropdown');
+  const trigger = document.getElementById('desktop-category-trigger');
+  const dropdownMenu = document.getElementById('desktop-category-menu');
+  const chevron = document.getElementById('desktop-category-chevron');
+
+  if (dropdown && trigger && dropdownMenu && chevron) {
+    let clickOpen = false;
+    const syncDropdown = (open: boolean) => {
+      clickOpen = open;
+      trigger.setAttribute('aria-expanded', String(open));
+      dropdownMenu.classList.toggle('!visible', open);
+      dropdownMenu.classList.toggle('!opacity-100', open);
+      chevron.classList.toggle('rotate-180', open);
+    };
+
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      syncDropdown(!clickOpen);
+    });
+
+    document.addEventListener('click', (event) => {
+      if (clickOpen && !dropdown.contains(event.target as Node)) {
+        syncDropdown(false);
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && clickOpen) {
+        syncDropdown(false);
+        trigger.focus();
+      }
+    });
+  }
+</script>

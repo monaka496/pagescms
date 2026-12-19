@@ -1,0 +1,210 @@
+---
+import { SITE_CONFIG } from '@/config/site';
+
+interface Props {
+  /** シェア対象の記事タイトル */
+  title: string;
+  /** シェア対象の記事の絶対URL */
+  url: string;
+}
+
+const { title, url } = Astro.props;
+const shareTitleWithSite = `${title} | ${SITE_CONFIG.title}`;
+
+const xShareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareTitleWithSite)}&url=${encodeURIComponent(url)}`;
+const blueskyShareUrl = `https://bsky.app/intent/compose?text=${encodeURIComponent(`${shareTitleWithSite}\n${url}`)}`;
+const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+const noteShareUrl = `https://note.com/intent/post?url=${encodeURIComponent(url)}`;
+const hatenaShareUrl = `https://b.hatena.ne.jp/entry/panel/?url=${encodeURIComponent(url)}&btitle=${encodeURIComponent(shareTitleWithSite)}`;
+const mastodonShareText = `${shareTitleWithSite}\n${url}`;
+---
+
+<section
+  aria-label="この記事をシェア"
+  data-pagefind-ignore="all"
+  class="mt-8 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
+>
+  <div class="flex items-center gap-2">
+    <svg class="h-4 w-4 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M13 4.5a2.5 2.5 0 11.702 1.737L6.97 9.604a2.518 2.518 0 010 .792l6.733 3.367a2.5 2.5 0 11-.671 1.341l-6.733-3.367a2.5 2.5 0 110-3.474l6.733-3.366A2.52 2.52 0 0113 4.5z" />
+    </svg>
+    <h2 class="text-sm sm:text-base font-bold text-stone-900">この記事をシェア</h2>
+  </div>
+
+  <div class="mt-4 flex flex-wrap gap-2.5">
+    <!-- 1. X -->
+    <a
+      href={xShareUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Xでこの記事をシェア"
+      class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 transition-colors hover:border-stone-950 hover:bg-stone-950 hover:text-white"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+      </svg>
+      <span>X</span>
+    </a>
+
+    <!-- 2. Mastodon（インスタンス入力・選択UIトグル） -->
+    <button
+      type="button"
+      id="mastodon-share-toggle"
+      aria-expanded="false"
+      aria-controls="mastodon-share-panel"
+      aria-label="Mastodonでこの記事をシェア"
+      class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 transition-colors hover:border-[#6364FF] hover:bg-[#6364FF] hover:text-white"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M21.327 8.566c0-4.339-2.843-5.61-2.843-5.61-1.433-.658-3.894-.935-6.451-.956h-.063c-2.557.021-5.016.298-6.45.956 0 0-2.843 1.272-2.843 5.61 0 .993-.019 2.181.012 3.441.103 4.243.778 8.425 4.701 9.463 1.809.479 3.362.579 4.612.51 2.268-.126 3.541-.809 3.541-.809l-.075-1.646s-1.621.511-3.441.449c-1.804-.062-3.707-.194-3.999-2.409a4.523 4.523 0 0 1-.04-.621s1.77.433 4.014.536c1.372.063 2.658-.08 3.965-.236 2.506-.299 4.688-1.843 4.962-3.254.434-2.223.398-5.424.398-5.424zm-3.353 5.59h-2.081V9.057c0-1.075-.452-1.62-1.357-1.62-1 0-1.501.647-1.501 1.927v2.791h-2.069V9.364c0-1.28-.501-1.927-1.502-1.927-.905 0-1.357.545-1.357 1.62v5.099H6.026V8.903c0-1.074.273-1.927.823-2.558.566-.631 1.307-.955 2.228-.955 1.065 0 1.872.409 2.405 1.228l.518.869.519-.869c.533-.819 1.34-1.228 2.405-1.228.92 0 1.662.324 2.228.955.55.631.822 1.484.822 2.558v5.253z" />
+      </svg>
+      <span>Mastodon</span>
+    </button>
+
+    <!-- 3. Bluesky -->
+    <a
+      href={blueskyShareUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Blueskyでこの記事をシェア"
+      class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 transition-colors hover:border-[#0085FF] hover:bg-[#0085FF] hover:text-white"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 10.8c-1.087-2.114-4.046-6.053-6.798-7.995C2.566.944 1.561 1.266.902 1.565.139 1.908 0 3.08 0 3.768c0 .69.378 5.65.624 6.479.815 2.736 3.713 3.66 6.383 3.364.136-.02.275-.039.415-.056-.138.022-.276.04-.415.056-3.912.58-7.387 2.005-2.83 7.078 5.013 5.19 6.87-1.113 7.823-4.308.953 3.195 2.05 9.271 7.733 4.308 4.267-4.308 1.172-6.498-2.74-7.078a8.741 8.741 0 0 1-.415-.056c.14.017.279.036.415.056 2.67.297 5.568-.628 6.383-3.364.246-.828.624-5.79.624-6.478 0-.69-.139-1.861-.902-2.206-.659-.298-1.664-.62-4.3 1.24C16.046 4.748 13.087 8.687 12 10.8Z" />
+      </svg>
+      <span>Bluesky</span>
+    </a>
+
+    <!-- 4. Facebook -->
+    <a
+      href={facebookShareUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Facebookでこの記事をシェア"
+      class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 transition-colors hover:border-[#1877F2] hover:bg-[#1877F2] hover:text-white"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+      </svg>
+      <span>Facebook</span>
+    </a>
+
+    <!-- 5. note -->
+    <a
+      href={noteShareUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="noteでこの記事をシェア"
+      class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 transition-colors hover:border-[#41C9B4] hover:bg-[#41C9B4] hover:text-white"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M5.2 3.5h13.6c.94 0 1.7.76 1.7 1.7v13.6c0 .94-.76 1.7-1.7 1.7H5.2c-.94 0-1.7-.76-1.7-1.7V5.2c0-.94.76-1.7 1.7-1.7zm3.2 4.3v8.4h2.2v-4.7c0-1.15.68-1.85 1.66-1.85.94 0 1.44.62 1.44 1.75v4.8h2.2V11c0-2.16-1.18-3.4-2.98-3.4-1.08 0-1.92.46-2.42 1.24V7.8H8.4z" />
+      </svg>
+      <span>note</span>
+    </a>
+
+    <!-- 6. はてなブックマーク -->
+    <a
+      href={hatenaShareUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="はてなブックマークでこの記事をブックマーク"
+      class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 transition-colors hover:border-[#00A4DE] hover:bg-[#00A4DE] hover:text-white"
+    >
+      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M3 4.5C3 3.67 3.67 3 4.5 3h15c.83 0 1.5.67 1.5 1.5v15c0 .83-.67 1.5-1.5 1.5h-15C3.67 21 3 20.33 3 19.5v-15zm4.2 3v9h4.15c2.22 0 3.55-1.06 3.55-2.66 0-1.15-.64-1.97-1.77-2.25.88-.32 1.38-1.03 1.38-1.94 0-1.38-1.1-2.15-3.15-2.15H7.2zm2.25 1.72h1.52c.78 0 1.22.3 1.22.88 0 .6-.44.92-1.25.92H9.45V9.22zm0 3.4h1.7c.94 0 1.44.34 1.44 1.04 0 .7-.52 1.08-1.44 1.08h-1.7v-2.12zm7.2 1.63a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm-1.05-6.75v5.65h2.1V7.5h-2.1z" />
+      </svg>
+      <span>はてブ</span>
+    </a>
+  </div>
+
+  <!-- Mastodon インスタンス選択・入力パネル -->
+  <div
+    id="mastodon-share-panel"
+    data-share-text={mastodonShareText}
+    class="mt-4 hidden rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-4"
+  >
+    <p class="text-xs font-semibold text-stone-700">
+      ご利用の Mastodon インスタンス（サーバー）を選択または入力してください
+    </p>
+    <div class="mt-2.5 flex flex-wrap gap-1.5">
+      {['mastodon.social', 'mstdn.jp', 'fedibird.com', 'pawoo.net'].map((domain) => (
+        <button
+          type="button"
+          data-mastodon-preset={domain}
+          class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700 transition-colors hover:border-[#6364FF] hover:text-[#6364FF]"
+        >
+          {domain}
+        </button>
+      ))}
+    </div>
+    <form id="mastodon-share-form" class="mt-3 flex flex-col sm:flex-row gap-2">
+      <input
+        id="mastodon-instance-input"
+        type="text"
+        inputmode="url"
+        placeholder="例: mastodon.social"
+        aria-label="Mastodonインスタンスのドメイン"
+        class="flex-1 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-[#6364FF] focus:outline-none focus:ring-2 focus:ring-[#6364FF]/20"
+      />
+      <button
+        type="submit"
+        class="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#6364FF] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+      >
+        <span>投稿画面を開く</span>
+      </button>
+    </form>
+  </div>
+</section>
+
+<script>
+  const STORAGE_KEY = 'mycra_mastodon_instance';
+  const toggleBtn = document.getElementById('mastodon-share-toggle');
+  const panel = document.getElementById('mastodon-share-panel');
+  const form = document.getElementById('mastodon-share-form');
+  const input = document.getElementById('mastodon-instance-input') as HTMLInputElement | null;
+
+  if (toggleBtn && panel && form && input) {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) input.value = saved;
+    } catch {
+      // localStorage が使えない環境は無視
+    }
+
+    toggleBtn.addEventListener('click', () => {
+      const isOpen = toggleBtn.getAttribute('aria-expanded') === 'true';
+      toggleBtn.setAttribute('aria-expanded', String(!isOpen));
+      panel.classList.toggle('hidden', isOpen);
+      if (!isOpen) input.focus();
+    });
+
+    panel.querySelectorAll<HTMLButtonElement>('[data-mastodon-preset]').forEach((presetBtn) => {
+      presetBtn.addEventListener('click', () => {
+        const domain = presetBtn.dataset.mastodonPreset || '';
+        input.value = domain;
+        input.focus();
+      });
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const raw = input.value.trim();
+      const cleaned = raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+      if (!cleaned) {
+        input.focus();
+        return;
+      }
+
+      try {
+        window.localStorage.setItem(STORAGE_KEY, cleaned);
+      } catch {
+        // 無視
+      }
+
+      const shareText = panel.dataset.shareText || '';
+      const targetUrl = `https://${cleaned}/share?text=${encodeURIComponent(shareText)}`;
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    });
+  }
+</script>

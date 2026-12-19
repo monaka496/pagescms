@@ -1,0 +1,64 @@
+---
+import type { CategoryMeta } from '@/types/blog';
+
+interface Props {
+  /** カテゴリと記事数の一覧 */
+  categories: Array<{ meta: CategoryMeta; count: number }>;
+  /** 全記事の合計数 */
+  totalCount: number;
+  /** 現在選択中のカテゴリスラッグ（トップページでは未指定） */
+  activeCategorySlug?: string;
+}
+
+const { categories, totalCount, activeCategorySlug } = Astro.props;
+const isAllActive = !activeCategorySlug;
+---
+
+<nav aria-label="カテゴリ絞り込み" class="mb-8">
+  <div class="flex items-center gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
+    <a
+      href="/"
+      class:list={[
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+        isAllActive
+          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+          : 'border-stone-200 bg-white text-stone-700 hover:border-emerald-300 hover:bg-emerald-50/50',
+      ]}
+    >
+      <span>すべて</span>
+      <span
+        class:list={[
+          'rounded-full px-1.5 py-0.5 text-xs leading-none',
+          isAllActive ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-500',
+        ]}
+      >
+        {totalCount}
+      </span>
+    </a>
+
+    {categories.map(({ meta, count }) => {
+      const isActive = activeCategorySlug === meta.slug;
+      return (
+        <a
+          href={`/category/${meta.slug}`}
+          class:list={[
+            'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+            isActive
+              ? `${meta.activeClass} shadow-xs`
+              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-100',
+          ]}
+        >
+          <span>{meta.name}</span>
+          <span
+            class:list={[
+              'rounded-full px-1.5 py-0.5 text-xs leading-none',
+              isActive ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-500',
+            ]}
+          >
+            {count}
+          </span>
+        </a>
+      );
+    })}
+  </div>
+</nav>

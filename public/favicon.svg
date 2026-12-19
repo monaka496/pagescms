@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- マインクラフトの草ブロック風アイコン -->
+  <rect width="32" height="32" rx="6" fill="#5D4037" />
+  <path d="M0 6C0 2.68629 2.68629 0 6 0H26C29.3137 0 32 2.68629 32 6V12H26V15H21V12H15V16H10V12H5V14H0V6Z" fill="#4CAF50" />
+  <rect x="4" y="4" width="4" height="4" fill="#66BB6A" />
+  <rect x="18" y="3" width="4" height="4" fill="#388E3C" />
+  <rect x="24" y="6" width="4" height="4" fill="#66BB6A" />
+  <rect x="6" y="19" width="4" height="4" fill="#4E342E" />
+  <rect x="19" y="21" width="5" height="5" fill="#795548" />
+  <rect x="11" y="24" width="4" height="4" fill="#3E2723" />
+</svg>
