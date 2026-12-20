@@ -8,7 +8,7 @@ tags:
   - 工業区
   - トラップ
 description: 工業区に天空トラップタワーを作ったときの備忘録
-draft: true
+draft: false
 image: /images/uploads/Minecraft for Windows 2026_12_20 15_50_30.png
 ---
 工業区に天空トラップタワーを作ったときのメモ
