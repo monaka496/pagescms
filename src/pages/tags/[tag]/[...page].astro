@@ -2,6 +2,7 @@
 import type { GetStaticPathsOptions, Page } from 'astro';
 import Pagination from '@/components/Pagination.astro';
 import PostCard from '@/components/PostCard.astro';
+import { SITE_CONFIG } from '@/config/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import {
   formatPaginatedRoutes,
@@ -44,9 +45,29 @@ const pageTitle =
     ? `#${tagName} の記事一覧`
     : `#${tagName} の記事一覧（${page.currentPage}ページ目）`;
 const pageDescription = `「#${tagName}」タグが付いたマイクラ統合版の記事一覧（全${page.total}件）です。`;
+
+const siteBase = Astro.site ?? new URL(SITE_CONFIG.siteUrl);
+const breadcrumbJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'ホーム',
+      item: new URL('/', siteBase).toString(),
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: `#${tagName}`,
+      item: new URL(`/tags/${encodeURIComponent(tagName)}/`, siteBase).toString(),
+    },
+  ],
+};
 ---
 
-<BaseLayout title={pageTitle} description={pageDescription}>
+<BaseLayout title={pageTitle} description={pageDescription} jsonLd={breadcrumbJsonLd}>
   <!-- パンくずリスト -->
   <nav aria-label="パンくずリスト" class="mb-5 flex items-center gap-1.5 text-xs sm:text-sm text-stone-500">
     <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">

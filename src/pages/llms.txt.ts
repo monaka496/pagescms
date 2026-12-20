@@ -19,32 +19,33 @@ export const GET: APIRoute = async ({ site, url }) => {
     '',
     `- サイトURL: ${new URL('/', baseUrl).toString()}`,
     `- サイトマップ: ${new URL('/sitemap-index.xml', baseUrl).toString()}`,
+    `- RSSフィード: ${new URL('/rss.xml', baseUrl).toString()}`,
     `- 全文アーカイブ（LLM向け完全版）: ${new URL('/llms-full.txt', baseUrl).toString()}`,
-    `- 対象テーマ: マインクラフト統合版（Bedrock Edition）のサバイバル攻略、自動化装置、建築ログ、便利コマンド、サーバー構築`,
+    `- 対象テーマ: マインクラフト統合版（Bedrock Edition）の開拓記、サバイバル攻略、自動化装置、建築ログ、便利コマンド、サーバー構築・検証ログ`,
     '',
     '## カテゴリ一覧',
     '',
   ];
 
   for (const { meta, count } of categories) {
-    const categoryUrl = new URL(`/category/${meta.slug}`, baseUrl).toString();
+    const categoryUrl = new URL(`/category/${meta.slug}/`, baseUrl).toString();
     lines.push(`- [${meta.name}](${categoryUrl})（${count}件）: ${meta.description}`);
   }
 
-  lines.push('', '## 公開記事一覧', '');
+  lines.push('', '## 公開記事一覧（新着順）', '');
 
   if (posts.length === 0) {
     lines.push('現在公開されている記事はありません。');
   } else {
     for (const post of posts) {
-      const postUrl = new URL(`/posts/${post.slug}`, baseUrl).toString();
+      const postUrl = new URL(`/posts/${post.slug}/`, baseUrl).toString();
       const mdUrl = new URL(`/posts/${post.slug}.md`, baseUrl).toString();
       const updatedDate = toDateOnly(post.updatedAt || post.date);
-      const summary = post.description || '要約なし';
+      const summary = post.description || `${post.title}の記事ページです。`;
       const tagsText = post.tags.length > 0 ? ` / タグ: ${post.tags.join(', ')}` : '';
 
       lines.push(
-        `- [${post.title}](${postUrl}) ([Markdown版](${mdUrl})): ${summary}（カテゴリ: ${post.category} / 公開日: ${post.date} / 更新日: ${updatedDate}${tagsText}）`
+        `- [${post.title}](${postUrl}): ${summary}（カテゴリ: ${post.category} / 公開日: ${post.date} / 更新日: ${updatedDate}${tagsText} / [Markdown版](${mdUrl})）`
       );
     }
   }

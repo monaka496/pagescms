@@ -29,7 +29,7 @@ export const GET: APIRoute = async ({ params, props, site, url }) => {
   }
 
   const baseUrl = site ?? new URL(url.origin);
-  const canonicalUrl = new URL(`/posts/${detail.slug}`, baseUrl).toString();
+  const canonicalUrl = new URL(`/posts/${detail.slug}/`, baseUrl).toString();
   const updatedDate = (detail.updatedAt || detail.date).slice(0, 10);
   const escapedTitle = detail.title.replace(/"/g, '\\"');
   const escapedDesc = (detail.description || '').replace(/"/g, '\\"');

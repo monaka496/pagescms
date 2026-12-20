@@ -53,11 +53,13 @@ const selectedOgImagePath =
 // SEO: JSON-LD 構造化データ（BlogPosting + BreadcrumbList）
 const siteBase = Astro.site ?? new URL(SITE_CONFIG.siteUrl);
 const homeUrl = new URL('/', siteBase).toString();
-const categoryUrl = new URL(`/category/${categoryMeta.slug}`, siteBase).toString();
-const postUrl = new URL(`/posts/${post.slug}`, siteBase).toString();
+const aboutUrl = new URL('/about/', siteBase).toString();
+const categoryUrl = new URL(`/category/${categoryMeta.slug}/`, siteBase).toString();
+const postUrl = new URL(`/posts/${post.slug}/`, siteBase).toString();
 const ogImageUrl = selectedOgImagePath.startsWith('http')
   ? selectedOgImagePath
   : new URL(selectedOgImagePath, siteBase).toString();
+const publisherLogoUrl = new URL(SITE_CONFIG.ogImage, siteBase).toString();
 const postDescription = post.description || `${post.title}の記事ページです。`;
 const updatedDateOnly = toDateOnly(post.updatedAt || post.date);
 
@@ -66,16 +68,23 @@ const blogPostingJsonLd = {
   '@type': 'BlogPosting',
   headline: post.title,
   description: postDescription,
+  url: postUrl,
   image: [ogImageUrl],
   datePublished: post.date,
   dateModified: post.updatedAt || post.date,
   author: {
     '@type': 'Person',
     name: SITE_CONFIG.author,
+    url: aboutUrl,
   },
   publisher: {
     '@type': 'Organization',
     name: SITE_CONFIG.title,
+    url: homeUrl,
+    logo: {
+      '@type': 'ImageObject',
+      url: publisherLogoUrl,
+    },
   },
   mainEntityOfPage: {
     '@type': 'WebPage',

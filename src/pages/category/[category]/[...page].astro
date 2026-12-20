@@ -3,6 +3,7 @@ import type { GetStaticPathsOptions, Page } from 'astro';
 import CategoryNav from '@/components/CategoryNav.astro';
 import Pagination from '@/components/Pagination.astro';
 import PostCard from '@/components/PostCard.astro';
+import { SITE_CONFIG } from '@/config/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import {
   formatPaginatedRoutes,
@@ -45,9 +46,29 @@ const pageTitle =
   page.currentPage === 1
     ? `${categoryMeta.name}の記事一覧`
     : `${categoryMeta.name}の記事一覧（${page.currentPage}ページ目）`;
+
+const siteBase = Astro.site ?? new URL(SITE_CONFIG.siteUrl);
+const breadcrumbJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'ホーム',
+      item: new URL('/', siteBase).toString(),
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: categoryMeta.name,
+      item: new URL(`/category/${categoryMeta.slug}/`, siteBase).toString(),
+    },
+  ],
+};
 ---
 
-<BaseLayout title={pageTitle} description={categoryMeta.description}>
+<BaseLayout title={pageTitle} description={categoryMeta.description} jsonLd={breadcrumbJsonLd}>
   <!-- パンくずリスト -->
   <nav aria-label="パンくずリスト" class="mb-5 flex items-center gap-1.5 text-xs sm:text-sm text-stone-500">
     <a href="/" class="inline-flex items-center gap-1 hover:text-emerald-700 transition-colors">
