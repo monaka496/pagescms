@@ -34,11 +34,11 @@ export const PRESET_CATEGORIES: CategoryMeta[] = [
     description: '統合版マインクラフトで使える便利コマンドや、コマンドブロックを活用したギミックを紹介しています。',
   },
   {
-    name: 'サーバー構築',
-    slug: 'server',
+    name: 'お知らせ',
+    slug: 'news',
     badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
     activeClass: 'bg-sky-600 text-white border-sky-600',
-    description: 'Bedrock Dedicated Server（BDS）やRealms、バックアップ運用などマルチプレイ環境構築の記録です。',
+    description: 'サイトのリニューアルや運営からのお知らせ、これまでの開拓まとめ記事を掲載しています。',
   },
 ];
 

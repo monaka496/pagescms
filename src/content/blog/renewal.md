@@ -3,7 +3,7 @@ title: もなクラをリニューアルしました
 slug: renewal
 pubDate: 2026-12-20
 updatedDate: 2026-12-20
-category: サバイバル
+category: お知らせ
 tags:
   - お知らせ
 draft: false

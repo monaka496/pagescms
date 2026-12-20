@@ -21,7 +21,7 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- サイトマップ: ${new URL('/sitemap-index.xml', baseUrl).toString()}`,
     `- RSSフィード: ${new URL('/rss.xml', baseUrl).toString()}`,
     `- 全文アーカイブ（LLM向け完全版）: ${new URL('/llms-full.txt', baseUrl).toString()}`,
-    `- 対象テーマ: マインクラフト統合版（Bedrock Edition）の開拓記、サバイバル攻略、自動化装置、建築ログ、便利コマンド、サーバー構築・検証ログ`,
+    `- 対象テーマ: マインクラフト統合版（Bedrock Edition）の開拓記、サバイバル攻略、自動化装置、建築ログ、便利コマンド、お知らせ・検証ログ`,
     '',
     '## カテゴリ一覧',
     '',

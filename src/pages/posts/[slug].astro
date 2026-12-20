@@ -50,6 +50,17 @@ const prevPost =
 const selectedOgImagePath =
   post.thumbnail || post.coverImage || post.firstImage || `/og/${post.slug}.png`;
 
+// 記事ヘッダー（タイトル・タグ直下）のアイキャッチ表示条件:
+// - フロントマター image があり本文1枚目の画像と重複しない場合 -> coverImage を表示
+// - フロントマター image も本文内画像も未設定の場合 -> 動的生成 OGP 画像（/og/[slug].png）をアイキャッチとして表示
+// - 本文内に画像がある場合（coverImage 未設定、または coverImage === firstImage）-> 重複を避け非表示
+const headerEyecatchSrc =
+  post.coverImage && post.coverImage !== post.firstImage
+    ? post.coverImage
+    : !post.coverImage && !post.firstImage
+      ? `/og/${post.slug}.png`
+      : null;
+
 // SEO: JSON-LD 構造化データ（BlogPosting + BreadcrumbList）
 const siteBase = Astro.site ?? new URL(SITE_CONFIG.siteUrl);
 const homeUrl = new URL('/', siteBase).toString();
@@ -246,11 +257,13 @@ const breadcrumbJsonLd = {
           </ul>
         )}
 
-        {post.coverImage && post.coverImage !== post.firstImage && (
-          <div class="mt-6 overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
+        {headerEyecatchSrc && (
+          <div class="mt-6 overflow-hidden rounded-xl border border-stone-200 bg-[#E8F5E9]">
             <img
-              src={post.coverImage}
+              src={headerEyecatchSrc}
               alt={post.title}
+              width="1200"
+              height="630"
               loading="lazy"
               decoding="async"
               class="aspect-[1200/630] w-full object-cover"

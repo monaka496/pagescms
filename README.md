@@ -1,6 +1,6 @@
 # もなクラ!!（Astro × Pages CMS × Tailwind CSS）
 
-**Pages CMS + GitHub（Astro Content Collections / Markdown管理）** と Cloudflare Pages で運用する、マインクラフト統合版（サバイバル／自動化装置／建築ログ／コマンド／サーバー構築）向け静的ブログです。
+**Pages CMS + GitHub（Astro Content Collections / Markdown管理）** と Cloudflare Pages で運用する、マインクラフト統合版（サバイバル／自動化装置／建築ログ／コマンド／お知らせ）向け静的ブログです。
 
 ## 主な機能
 

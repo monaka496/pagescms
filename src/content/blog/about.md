@@ -3,7 +3,7 @@ title: "【About】もなかのマインクラフト開拓記について"
 slug: "about"
 pubDate: "2022-02-13"
 updatedDate: "2026-12-19"
-category: "サバイバル"
+category: "お知らせ"
 tags:
   - "お知らせ"
 description: "はじめまして！もなか（@monaka496）と申します。大人気ゲーム「Minecraft」を自分でも開拓してブログで紹介したいと思い、ブログを立ち上げてみました。このブログではMinecraftの開拓日記を紹介したいと思います。 Mine…"

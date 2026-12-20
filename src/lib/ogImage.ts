@@ -81,7 +81,7 @@ const CATEGORY_OG_COLORS: Record<string, { bg: string; text: string; border: str
     border: '#A78BFA',
     accent: '#7C3AED',
   },
-  server: {
+  news: {
     bg: '#E0F2FE',
     text: '#075985',
     border: '#38BDF8',

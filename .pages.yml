@@ -44,7 +44,7 @@ content:
             - 自動化装置
             - 建築
             - コマンド
-            - サーバー構築
+            - お知らせ
       - name: tags
         label: タグ
         type: string
