@@ -1,0 +1,52 @@
+name: Auto Post New Articles to Bluesky & Mastodon
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/content/blog/**/*.md'
+
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '対象記事のファイルパスまたはスラッグ（例: 2024-02-blog-post / 空欄時は直前コミットの新規追加記事）'
+        required: false
+        default: ''
+      dry_run:
+        description: '実際にSNSへ投稿せず、生成される本文とURLの確認のみ行う'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: social-post-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  post-to-social:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (with previous commit for diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js (LTS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Post newly added articles to Bluesky and Mastodon
+        env:
+          SITE_URL: https://minecraft.monaka.dev
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE_URL: ${{ secrets.MASTODON_INSTANCE_URL }}
+          MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
+          TARGET_ARTICLE: ${{ github.event.inputs.target || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
+        run: node scripts/post-to-social.mjs
