@@ -1,12 +1,17 @@
 /**
- * src/content/blog/ に新規追加された記事（.md）を検出し、
+ * src/content/blog/ で「今回初めて公開された記事（.md）」を検出し、
  * Bluesky（AT Protocol）および Mastodon へ自動投稿するスクリプト（追加依存なし・Node.js 標準APIのみ）
+ *
+ * 自動投稿対象（git diff --diff-filter=AM HEAD~1 HEAD）:
+ *   1. 新規追加（A）され、draft: false（または draft 未指定）の記事
+ *   2. 更新（M）され、直前コミット（HEAD~1）では draft: true だったが今回 draft: false（または未指定）になった記事
+ *   ※ 公開済み記事の誤字修正・一括置換（HEAD~1 でも公開済み）はスキップします
  *
  * ローカルでのドライラン（投稿せず本文・URL・facetsのみ確認）:
  *   node scripts/post-to-social.mjs --dry-run --slug=2024-02-blog-post
  *   node scripts/post-to-social.mjs --dry-run --file=src/content/blog/150.md
  *   node scripts/post-to-social.mjs --dry-run --latest
- *   node scripts/post-to-social.mjs --dry-run   # git diff --diff-filter=A HEAD~1 HEAD の新規追加分を確認
+ *   node scripts/post-to-social.mjs --dry-run   # HEAD~1..HEAD の差分（新規公開・下書き→公開）を確認
  */
 
 import { execFileSync } from 'node:child_process';
@@ -59,7 +64,7 @@ function parseCliArgs() {
  * 複数行ブロックスカラー（>- / |）にも対応し、ネストされた embeds 等のキーとは衝突しません。
  */
 function parseFrontmatter(content) {
-  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const match = content.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) return {};
 
   const lines = match[1].split(/\r?\n/);
@@ -168,9 +173,25 @@ function walkMarkdownFiles(dirAbs) {
 }
 
 /**
- * git diff --name-only --diff-filter=A HEAD~1 HEAD で新規追加された記事ファイルのみを取得します。
+ * 直前コミット（HEAD~1）における指定ファイルの内容を取得します。
+ * 存在しない場合や取得失敗時は null を返します。
  */
-function detectNewlyAddedMarkdownFiles() {
+function readFileAtPreviousCommit(posixRelPath) {
+  try {
+    return execFileSync('git', ['show', `HEAD~1:${posixRelPath}`], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * git diff --name-status --diff-filter=AM HEAD~1 HEAD で追加（A）・更新（M）された記事ファイルを抽出します。
+ * 返り値: Array<{ status: 'A' | 'M', filePath: string }>
+ */
+function detectChangedMarkdownFiles() {
   try {
     const stdout = execFileSync(
       'git',
@@ -178,8 +199,8 @@ function detectNewlyAddedMarkdownFiles() {
         '-c',
         'core.quotepath=false',
         'diff',
-        '--name-only',
-        '--diff-filter=A',
+        '--name-status',
+        '--diff-filter=AM',
         'HEAD~1',
         'HEAD',
         '--',
@@ -188,10 +209,18 @@ function detectNewlyAddedMarkdownFiles() {
       { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
     );
 
-    return stdout
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.endsWith('.md'));
+    const results = [];
+    for (const line of stdout.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const [rawStatus, ...pathParts] = trimmed.split('\t');
+      const status = rawStatus?.charAt(0);
+      const filePath = pathParts.join('\t').trim();
+      if ((status === 'A' || status === 'M') && filePath.endsWith('.md')) {
+        results.push({ status, filePath });
+      }
+    }
+    return results;
   } catch (error) {
     const stderr = error?.stderr ? String(error.stderr).trim() : String(error);
     console.warn(`[social-post] git diff の取得に失敗しました（初回コミットやshallow cloneの可能性）: ${stderr}`);
@@ -200,17 +229,56 @@ function detectNewlyAddedMarkdownFiles() {
 }
 
 /**
- * 実行オプション（--file / --slug / --latest / git diff）から投稿対象ファイルを決定します。
+ * 変更された記事（A / M）が「今回初めて公開された記事」かどうかを判定します。
+ * - 現在の記事が draft: true の場合は対象外
+ * - 新規追加（A）または HEAD~1 に存在しない場合 → 投稿対象
+ * - 更新（M）で HEAD~1 では draft: true だった場合 → 投稿対象
+ * - 更新（M）で HEAD~1 でも公開済み（draft !== true）だった場合 → スキップ
  */
-function resolveTargetFiles({ target, useLatest }) {
+function judgeNewlyPublished(change, currentArticle) {
+  if (currentArticle.draft) {
+    return { shouldPost: false, reason: '下書き記事のためスキップ (draft: true)' };
+  }
+
+  if (change.status === 'manual') {
+    return { shouldPost: true, reason: '手動指定された公開記事' };
+  }
+
+  if (change.status === 'A') {
+    return { shouldPost: true, reason: '新規作成で公開' };
+  }
+
+  const prevContent = readFileAtPreviousCommit(change.filePath);
+  if (prevContent === null) {
+    return {
+      shouldPost: false,
+      reason: 'HEAD~1 の比較対象を取得できなかったため誤投稿防止でスキップ',
+    };
+  }
+
+  const prevFm = parseFrontmatter(prevContent);
+  if (prevFm.draft === true) {
+    return { shouldPost: true, reason: '下書き (draft: true) から公開へ切り替え' };
+  }
+
+  return {
+    shouldPost: false,
+    reason: '公開済み記事の更新のためスキップ（HEAD~1 でも公開済み）',
+  };
+}
+
+/**
+ * 実行オプション（--file / --slug / --latest / git diff）から判定対象ファイルを決定します。
+ */
+function resolveTargetChanges({ target, useLatest }) {
   if (target) {
     if (target.endsWith('.md') && existsSync(path.resolve(process.cwd(), target))) {
-      return [target];
+      return [{ status: 'manual', filePath: target }];
     }
 
     const byFilename = path.join(BLOG_DIR_REL, `${target.replace(/\.md$/i, '')}.md`);
     if (existsSync(path.resolve(process.cwd(), byFilename))) {
-      return [byFilename];
+      return [{ status: 'manual', filePath: byFilename }];
     }
 
     // slug フィールドで一致する記事を検索
@@ -218,7 +286,7 @@ function resolveTargetFiles({ target, useLatest }) {
     for (const absFile of allFiles) {
       const article = loadArticleFromFile(absFile);
       if (article.slug === target) {
-        return [article.filePath];
+        return [{ status: 'manual', filePath: article.filePath }];
       }
     }
 
@@ -231,10 +299,10 @@ function resolveTargetFiles({ target, useLatest }) {
       .filter((a) => !a.draft)
       .sort((a, b) => b.pubDate.localeCompare(a.pubDate) || a.slug.localeCompare(b.slug));
 
-    return allArticles.length > 0 ? [allArticles[0].filePath] : [];
+    return allArticles.length > 0 ? [{ status: 'manual', filePath: allArticles[0].filePath }] : [];
   }
 
-  return detectNewlyAddedMarkdownFiles();
+  return detectChangedMarkdownFiles();
 }
 
 /**
@@ -417,29 +485,34 @@ async function postToMastodon(article, dryRun) {
 
 async function main() {
   const options = parseCliArgs();
-  const targetFiles = resolveTargetFiles(options);
+  const targetChanges = resolveTargetChanges(options);
 
-  if (targetFiles.length === 0) {
-    console.log('[social-post] 新規追加された記事（src/content/blog/**/*.md）はありませんでした。処理を終了します。');
+  if (targetChanges.length === 0) {
+    console.log('[social-post] 追加・更新された記事（src/content/blog/**/*.md）はありませんでした。処理を終了します。');
     return;
   }
 
-  console.log(`[social-post] 検出された記事ファイル (${targetFiles.length}件): ${targetFiles.join(', ')}`);
+  console.log(
+    `[social-post] 検出された変更記事 (${targetChanges.length}件): ${targetChanges
+      .map((c) => `${c.filePath} [${c.status}]`)
+      .join(', ')}`
+  );
 
   let hadError = false;
 
-  for (const file of targetFiles) {
+  for (const change of targetChanges) {
     let article;
     try {
-      article = loadArticleFromFile(file);
+      article = loadArticleFromFile(change.filePath);
     } catch (error) {
-      console.error(`[social-post] 記事の読み込みに失敗しました (${file}):`, error);
+      console.error(`[social-post] 記事の読み込みに失敗しました (${change.filePath}):`, error);
       hadError = true;
       continue;
     }
 
-    if (article.draft) {
-      console.log(`[social-post] 下書き記事のためスキップします: ${article.filePath} (draft: true)`);
+    const judgment = judgeNewlyPublished(change, article);
+    if (!judgment.shouldPost) {
+      console.log(`[social-post] ${judgment.reason}: ${article.filePath}`);
       continue;
     }
 
@@ -448,7 +521,7 @@ async function main() {
       continue;
     }
 
-    console.log(`\n[social-post] 対象記事: "${article.title}" -> ${article.url}`);
+    console.log(`\n[social-post] 投稿対象（${judgment.reason}）: "${article.title}" -> ${article.url}`);
 
     // Bluesky と Mastodon を独立して実行し、片方の失敗でもう片方が止まらないようにする
     try {

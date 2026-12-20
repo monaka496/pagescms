@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: '対象記事のファイルパスまたはスラッグ（例: 2024-02-blog-post / 空欄時は直前コミットの新規追加記事）'
+        description: '対象記事のファイルパスまたはスラッグ（例: 2024-02-blog-post / 空欄時は直前コミットの新規公開・下書き→公開記事）'
         required: false
         default: ''
       dry_run:
@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Post newly added articles to Bluesky and Mastodon
+      - name: Post newly published articles (added or draft -> published) to Bluesky and Mastodon
         env:
           SITE_URL: https://minecraft.monaka.dev
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
