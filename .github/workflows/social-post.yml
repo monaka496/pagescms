@@ -40,6 +40,10 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Wait for Cloudflare Pages deployment (60s)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run) }}
+        run: sleep 60
+
       - name: Post newly published articles (added or draft -> published) to Bluesky and Mastodon
         env:
           SITE_URL: https://minecraft.monaka.dev

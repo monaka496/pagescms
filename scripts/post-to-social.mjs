@@ -1,13 +1,14 @@
 /**
  * src/content/blog/ で「今回初めて公開された記事（.md）」を検出し、
- * Bluesky（AT Protocol）および Mastodon へ自動投稿するスクリプト（追加依存なし・Node.js 標準APIのみ）
+ * Bluesky（AT Protocol / 外部リンクカード形式）および Mastodon（OGP 自動プレビュー）へ自動投稿するスクリプト
+ * （追加依存なし・Node.js 標準APIのみ）
  *
  * 自動投稿対象（git diff --diff-filter=AM HEAD~1 HEAD）:
  *   1. 新規追加（A）され、draft: false（または draft 未指定）の記事
  *   2. 更新（M）され、直前コミット（HEAD~1）では draft: true だったが今回 draft: false（または未指定）になった記事
  *   ※ 公開済み記事の誤字修正・一括置換（HEAD~1 でも公開済み）はスキップします
  *
- * ローカルでのドライラン（投稿せず本文・URL・facetsのみ確認）:
+ * ローカルでのドライラン（投稿せず本文・URL・リンクカード画像・facetsのみ確認）:
  *   node scripts/post-to-social.mjs --dry-run --slug=2024-02-blog-post
  *   node scripts/post-to-social.mjs --dry-run --file=src/content/blog/150.md
  *   node scripts/post-to-social.mjs --dry-run --latest
@@ -21,9 +22,19 @@ import path from 'node:path';
 const SITE_URL = (process.env.SITE_URL || 'https://minecraft.monaka.dev').replace(/\/+$/, '');
 const BLOG_DIR_REL = 'src/content/blog';
 const BLOG_DIR_ABS = path.resolve(process.cwd(), BLOG_DIR_REL);
+const PUBLIC_DIR_ABS = path.resolve(process.cwd(), 'public');
 const DEFAULT_HASHTAGS = '#マインクラフト #マイクラ統合版';
 const BLUESKY_MAX_GRAPHEMES = 300;
-const MASTODON_DESCRIPTION_MAX_CHARS = 120;
+/** Bluesky uploadBlob の安全な上限（公式約1MB / 976KiB 制限に合わせて 976,000 bytes） */
+const BLUESKY_MAX_BLOB_BYTES = 976_000;
+
+const IMAGE_MIME_BY_EXT = {
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+};
 
 const graphemeSegmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 
@@ -60,12 +71,13 @@ function parseCliArgs() {
 }
 
 /**
- * YAML フロントマターから主要フィールド（title, slug, description, draft, pubDate）を抽出します。
- * 複数行ブロックスカラー（>- / |）にも対応し、ネストされた embeds 等のキーとは衝突しません。
+ * YAML フロントマターから主要フィールド（title, slug, image, draft, pubDate 等）を抽出します。
+ * 先頭 UTF-8 BOM・複数行ブロックスカラー（>- / |）にも対応し、ネストされた embeds 等のキーとは衝突しません。
  */
 function parseFrontmatter(content) {
-  const match = content.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-  if (!match) return {};
+  const cleaned = content.replace(/^\uFEFF/, '');
+  const match = cleaned.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match) return { data: {}, body: cleaned };
 
   const lines = match[1].split(/\r?\n/);
   const data = {};
@@ -86,7 +98,6 @@ function parseFrontmatter(content) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    // トップレベルのキーのみ解析（インデントされた行はスキップ）
     const kvMatch = line.match(/^([a-zA-Z0-9_-]+):\s*(.*)$/);
     if (!kvMatch) continue;
 
@@ -110,12 +121,53 @@ function parseFrontmatter(content) {
     }
   }
 
-  return data;
+  return { data, body: cleaned.slice(match[0].length) };
+}
+
+/**
+ * Markdown 本文から最初に出現する画像のパス・URLを抽出します。
+ */
+function extractFirstImageFromMarkdown(markdown) {
+  const mdMatch = markdown.match(/!\[[^\]]*\]\(([^)\s]+)\)/);
+  if (mdMatch?.[1]) return mdMatch[1].trim();
+  const htmlMatch = markdown.match(/<img\b[^>]*src=["']([^"']+)["']/i);
+  return htmlMatch?.[1] ? htmlMatch[1].trim() : null;
+}
+
+/**
+ * 記事のアイキャッチまたは本文1枚目の画像パスを public/ 配下の実ファイルパスへ解決します。
+ */
+function resolveLocalPublicImage(imagePath) {
+  if (!imagePath || /^https?:\/\//i.test(imagePath)) return null;
+
+  let decoded = imagePath.trim();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // 不正なパーセントエンコード時はそのまま試す
+  }
+
+  const normalizedRel = decoded.replace(/^\/+/, '');
+  const absPath = path.resolve(PUBLIC_DIR_ABS, normalizedRel);
+
+  // public/ 外へのディレクトリトラバーサル防止
+  if (!absPath.startsWith(PUBLIC_DIR_ABS + path.sep)) return null;
+  if (!existsSync(absPath)) return null;
+
+  const ext = path.extname(absPath).toLowerCase();
+  const mimeType = IMAGE_MIME_BY_EXT[ext];
+  if (!mimeType) return null;
+
+  return {
+    absPath,
+    relPath: path.relative(process.cwd(), absPath).split(path.sep).join('/'),
+    mimeType,
+  };
 }
 
 /**
  * 記事ファイルパスから投稿用メタ情報を読み込みます。
- * Astro の Content Collections（src/lib/posts.ts）と同じルールで slug と本番 URL を生成します。
+ * Astro の Content Collections（src/lib/posts.ts）と同じルールで slug・本番 URL・サムネイル候補を解決します。
  */
 function loadArticleFromFile(relOrAbsPath) {
   const absPath = path.isAbsolute(relOrAbsPath)
@@ -127,7 +179,7 @@ function loadArticleFromFile(relOrAbsPath) {
   }
 
   const raw = readFileSync(absPath, 'utf-8');
-  const fm = parseFrontmatter(raw);
+  const { data: fm, body } = parseFrontmatter(raw);
 
   // src/lib/posts.ts と同じルール: frontmatter.slug 優先、未指定時は src/content/blog/ からの相対パス（.md 除外）
   const relFromBlogDir = path.relative(BLOG_DIR_ABS, absPath).split(path.sep).join('/');
@@ -137,21 +189,25 @@ function loadArticleFromFile(relOrAbsPath) {
     .replace(/^\/+|\/+$/g, '');
 
   const title = String(fm.title || '').trim();
-  const description = String(fm.description || '')
-    .replace(/\s+/g, ' ')
-    .trim();
   const draft = fm.draft === true;
   const pubDate = String(fm.pubDate || '').trim();
   const url = `${SITE_URL}/posts/${encodeURI(slug)}/`;
+
+  // フロントマター画像（image / heroImage / cover）-> 本文1枚目の画像 の優先順で探索
+  const frontmatterImage = String(fm.image || fm.heroImage || fm.cover || '').trim() || null;
+  const firstBodyImage = extractFirstImageFromMarkdown(body);
+  const imageCandidate = frontmatterImage || firstBodyImage;
+  const localImage = resolveLocalPublicImage(imageCandidate);
 
   return {
     filePath: path.relative(process.cwd(), absPath).split(path.sep).join('/'),
     title,
     slug,
-    description,
     draft,
     pubDate,
     url,
+    imageCandidate,
+    localImage,
   };
 }
 
@@ -189,7 +245,6 @@ function readFileAtPreviousCommit(posixRelPath) {
 
 /**
  * git diff --name-status --diff-filter=AM HEAD~1 HEAD で追加（A）・更新（M）された記事ファイルを抽出します。
- * 返り値: Array<{ status: 'A' | 'M', filePath: string }>
  */
 function detectChangedMarkdownFiles() {
   try {
@@ -230,10 +285,6 @@ function detectChangedMarkdownFiles() {
 
 /**
  * 変更された記事（A / M）が「今回初めて公開された記事」かどうかを判定します。
- * - 現在の記事が draft: true の場合は対象外
- * - 新規追加（A）または HEAD~1 に存在しない場合 → 投稿対象
- * - 更新（M）で HEAD~1 では draft: true だった場合 → 投稿対象
- * - 更新（M）で HEAD~1 でも公開済み（draft !== true）だった場合 → スキップ
  */
 function judgeNewlyPublished(change, currentArticle) {
   if (currentArticle.draft) {
@@ -256,7 +307,7 @@ function judgeNewlyPublished(change, currentArticle) {
     };
   }
 
-  const prevFm = parseFrontmatter(prevContent);
+  const { data: prevFm } = parseFrontmatter(prevContent);
   if (prevFm.draft === true) {
     return { shouldPost: true, reason: '下書き (draft: true) から公開へ切り替え' };
   }
@@ -281,7 +332,6 @@ function resolveTargetChanges({ target, useLatest }) {
       return [{ status: 'manual', filePath: byFilename }];
     }
 
-    // slug フィールドで一致する記事を検索
     const allFiles = walkMarkdownFiles(BLOG_DIR_ABS);
     for (const absFile of allFiles) {
       const article = loadArticleFromFile(absFile);
@@ -306,39 +356,23 @@ function resolveTargetChanges({ target, useLatest }) {
 }
 
 /**
- * 投稿本文を組み立てます。
- * maxGraphemes（Bluesky 用 300 など）が指定された場合、description を自動で省略して収めます。
+ * シンプル＆シェアされやすい投稿本文を組み立てます（description・長文定型文なし）。
+ *
+ * フォーマット:
+ *   {title}
+ *
+ *   {url}
+ *   #マインクラフト #マイクラ統合版
  */
-function buildPostText(article, { maxDescriptionChars = MASTODON_DESCRIPTION_MAX_CHARS, maxGraphemes = null } = {}) {
-  const header = `新しい記事を公開しました！\n${article.title}`;
+function buildPostText(article, { maxGraphemes = null } = {}) {
   const footer = `${article.url}\n${DEFAULT_HASHTAGS}`;
-
-  let desc = article.description ? truncateGraphemes(article.description, maxDescriptionChars) : '';
-
-  const assemble = (d) => (d ? `${header}\n\n${d}\n${footer}` : `${header}\n\n${footer}`);
-  let text = assemble(desc);
+  let title = article.title;
+  let text = `${title}\n\n${footer}`;
 
   if (maxGraphemes !== null && countGraphemes(text) > maxGraphemes) {
-    const baseWithoutDesc = assemble('');
-    const overhead = countGraphemes(baseWithoutDesc) + 1; // description + 改行1文字
-    const availableForDesc = maxGraphemes - overhead;
-
-    if (availableForDesc >= 15 && desc) {
-      desc = truncateGraphemes(article.description, availableForDesc);
-      text = assemble(desc);
-    } else {
-      text = baseWithoutDesc;
-    }
-
-    if (countGraphemes(text) > maxGraphemes) {
-      // タイトルが非常に長い場合の最終フォールバック
-      const titleBudget = Math.max(
-        10,
-        maxGraphemes - countGraphemes(`新しい記事を公開しました！\n\n\n${footer}`)
-      );
-      const shortTitle = truncateGraphemes(article.title, titleBudget);
-      text = `新しい記事を公開しました！\n${shortTitle}\n\n${footer}`;
-    }
+    const titleBudget = Math.max(10, maxGraphemes - countGraphemes(`\n\n${footer}`));
+    title = truncateGraphemes(title, titleBudget);
+    text = `${title}\n\n${footer}`;
   }
 
   return text;
@@ -375,7 +409,88 @@ function buildBlueskyFacets(text) {
 }
 
 /**
- * Bluesky へ投稿します。
+ * Bluesky 外部リンクカード用のサムネイル画像バイナリを読み込みます。
+ * 1. public/ 配下のローカル画像（フロントマター image または本文1枚目の画像）
+ * 2. ローカルに画像がない場合は本番の自動生成 OGP 画像（/og/<slug>.png）をフォールバック取得（ドライラン時は取得しない）
+ */
+async function loadBlueskyThumbBinary(article, dryRun) {
+  if (article.localImage) {
+    const buffer = readFileSync(article.localImage.absPath);
+    return {
+      source: article.localImage.relPath,
+      mimeType: article.localImage.mimeType,
+      buffer,
+    };
+  }
+
+  if (dryRun) {
+    return null;
+  }
+
+  // 画像なし記事でも本番デプロイ済みなら自動生成OGP画像（/og/[slug].png）をフォールバック取得
+  const fallbackOgUrl = `${SITE_URL}/og/${encodeURI(article.slug)}.png`;
+  try {
+    const res = await fetch(fallbackOgUrl);
+    if (!res.ok) return null;
+    const contentType = (res.headers.get('content-type') || 'image/png').split(';')[0].trim();
+    const arrayBuf = await res.arrayBuffer();
+    return {
+      source: fallbackOgUrl,
+      mimeType: contentType,
+      buffer: Buffer.from(arrayBuf),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Bluesky の com.atproto.repo.uploadBlob でサムネイル画像をアップロードします。
+ * 1MB（976KB）超過や通信エラー時は警告を出して null を返し、thumb なしのリンクカードとして投稿を継続します。
+ */
+async function uploadBlueskyThumb(session, article) {
+  const thumbData = await loadBlueskyThumbBinary(article, false);
+  if (!thumbData) {
+    console.log('[Bluesky] サムネイル画像が見つからないため、thumb なしのリンクカードで投稿します。');
+    return null;
+  }
+
+  if (thumbData.buffer.length > BLUESKY_MAX_BLOB_BYTES) {
+    console.warn(
+      `[Bluesky] サムネイル画像がサイズ上限を超過しているため thumb を省略します (${thumbData.source}: ${(thumbData.buffer.length / 1024).toFixed(1)} KB > ${(BLUESKY_MAX_BLOB_BYTES / 1024).toFixed(0)} KB)`
+    );
+    return null;
+  }
+
+  try {
+    const uploadRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.accessJwt}`,
+        'Content-Type': thumbData.mimeType,
+      },
+      body: thumbData.buffer,
+    });
+
+    if (!uploadRes.ok) {
+      const body = await uploadRes.text();
+      console.warn(`[Bluesky] uploadBlob に失敗したため thumb なしで投稿します (${uploadRes.status}): ${body}`);
+      return null;
+    }
+
+    const uploaded = await uploadRes.json();
+    console.log(
+      `[Bluesky] サムネイル画像をアップロードしました (${thumbData.source}, ${(thumbData.buffer.length / 1024).toFixed(1)} KB, ${thumbData.mimeType})`
+    );
+    return uploaded.blob ?? null;
+  } catch (error) {
+    console.warn('[Bluesky] uploadBlob 中にエラーが発生したため thumb なしで投稿します:', error);
+    return null;
+  }
+}
+
+/**
+ * Bluesky へ外部リンクカード形式（app.bsky.embed.external）で投稿します。
  */
 async function postToBluesky(article, dryRun) {
   const handle = (process.env.BLUESKY_HANDLE || '').trim();
@@ -384,10 +499,30 @@ async function postToBluesky(article, dryRun) {
   const facets = buildBlueskyFacets(text);
 
   if (dryRun) {
+    const thumbPreview = await loadBlueskyThumbBinary(article, true);
+    const thumbStatus = thumbPreview
+      ? thumbPreview.buffer.length <= BLUESKY_MAX_BLOB_BYTES
+        ? `${thumbPreview.source} (${(thumbPreview.buffer.length / 1024).toFixed(1)} KB, ${thumbPreview.mimeType}) -> uploadBlob 対象`
+        : `${thumbPreview.source} (${(thumbPreview.buffer.length / 1024).toFixed(1)} KB) -> 上限超過のため thumb 省略`
+      : `ローカル画像なし（本番時は ${SITE_URL}/og/${encodeURI(article.slug)}.png を試行、なければ thumb 省略）`;
+
     console.log('\n[Bluesky][DRY-RUN] 投稿予定テキスト（' + countGraphemes(text) + ' / 300 graphemes）:');
     console.log('----------------------------------------');
     console.log(text);
     console.log('----------------------------------------');
+    console.log(
+      '[Bluesky][DRY-RUN] embed:',
+      JSON.stringify({
+        $type: 'app.bsky.embed.external',
+        external: {
+          uri: article.url,
+          title: article.title,
+          description: '',
+          thumb: thumbPreview && thumbPreview.buffer.length <= BLUESKY_MAX_BLOB_BYTES ? `<blob:${thumbPreview.mimeType}>` : undefined,
+        },
+      })
+    );
+    console.log('[Bluesky][DRY-RUN] thumb:', thumbStatus);
     console.log('[Bluesky][DRY-RUN] facets:', JSON.stringify(facets));
     return { status: 'dry-run' };
   }
@@ -410,6 +545,15 @@ async function postToBluesky(article, dryRun) {
 
   const session = await sessionRes.json();
 
+  // 外部リンクカード（app.bsky.embed.external）を組み立て
+  const thumbBlob = await uploadBlueskyThumb(session, article);
+  const external = {
+    uri: article.url,
+    title: article.title,
+    description: '',
+    ...(thumbBlob ? { thumb: thumbBlob } : {}),
+  };
+
   const postRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
     method: 'POST',
     headers: {
@@ -423,6 +567,10 @@ async function postToBluesky(article, dryRun) {
         $type: 'app.bsky.feed.post',
         text,
         facets,
+        embed: {
+          $type: 'app.bsky.embed.external',
+          external,
+        },
         langs: ['ja'],
         createdAt: new Date().toISOString(),
       },
@@ -435,20 +583,20 @@ async function postToBluesky(article, dryRun) {
   }
 
   const created = await postRes.json();
-  console.log(`[Bluesky] 投稿成功: ${created.uri || '(uri なし)'}`);
+  console.log(`[Bluesky] リンクカード付きで投稿成功: ${created.uri || '(uri なし)'}`);
   return { status: 'posted' };
 }
 
 /**
- * Mastodon へ投稿します。
+ * Mastodon へ投稿します（メディア添付は行わず、URL から OGP リンクカードを自動生成させる）。
  */
 async function postToMastodon(article, dryRun) {
   const instanceUrl = (process.env.MASTODON_INSTANCE_URL || '').trim().replace(/\/+$/, '');
   const accessToken = (process.env.MASTODON_ACCESS_TOKEN || '').trim();
-  const text = buildPostText(article, { maxDescriptionChars: MASTODON_DESCRIPTION_MAX_CHARS });
+  const text = buildPostText(article);
 
   if (dryRun) {
-    console.log('\n[Mastodon][DRY-RUN] 投稿予定テキスト（' + countGraphemes(text) + ' 文字）:');
+    console.log('\n[Mastodon][DRY-RUN] 投稿予定テキスト（' + countGraphemes(text) + ' 文字・OGPカード自動取得）:');
     console.log('----------------------------------------');
     console.log(text);
     console.log('----------------------------------------');
