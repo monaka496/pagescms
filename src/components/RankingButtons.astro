@@ -1,0 +1,54 @@
+---
+/**
+ * ブログランキング応援セクション（外部画像・外部スクリプト不使用 / CSSのみ）
+ * ShareButtons.astro と同じカード枠・見出し・余白スタイルで統一しています。
+ */
+const rankingLinks = [
+  {
+    label: 'にほんブログ村で応援',
+    href: 'https://blogmura.com/ranking/in?p_cid=11148323',
+    dotClass: 'bg-emerald-500',
+    hoverClass: 'hover:border-emerald-300 hover:bg-emerald-50/70 hover:text-emerald-800',
+  },
+  {
+    label: '人気ブログランキングで応援',
+    href: 'https://blog.with2.net/link/?id=2090546',
+    dotClass: 'bg-amber-500',
+    hoverClass: 'hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900',
+  },
+] as const;
+---
+
+<section
+  aria-label="ブログランキング応援"
+  data-pagefind-ignore="all"
+  class="mt-8 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
+>
+  <div class="flex items-center gap-2">
+    <svg class="h-4 w-4 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M9.653 16.915l-.005-.003-.019-.01a20.759 20.759 0 01-1.162-.682 22.045 22.045 0 01-2.582-1.9C4.045 12.733 2 10.352 2 7.5a4.5 4.5 0 018-2.828A4.5 4.5 0 0118 7.5c0 2.852-2.044 5.233-3.885 6.82a22.049 22.049 0 01-3.744 2.582l-.019.01-.005.003h-.002a.739.739 0 01-.69.001l-.002-.001z" />
+    </svg>
+    <h2 class="text-sm sm:text-base font-bold text-stone-900">ブログを応援する</h2>
+  </div>
+
+  <p class="mt-2 text-xs sm:text-sm text-stone-500">
+    この記事が役に立ったら応援してもらえると励みになります
+  </p>
+
+  <div class="mt-4 flex flex-wrap items-center gap-2.5">
+    {rankingLinks.map((item) => (
+      <a
+        href={item.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        class:list={[
+          'inline-flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50 px-4 py-2 text-xs sm:text-sm font-medium text-stone-700 transition-colors',
+          item.hoverClass,
+        ]}
+      >
+        <span class:list={['h-2 w-2 shrink-0 rounded-full', item.dotClass]} aria-hidden="true" />
+        <span>{item.label}</span>
+      </a>
+    ))}
+  </div>
+</section>

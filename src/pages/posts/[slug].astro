@@ -2,6 +2,7 @@
 import AuthorProfile from '@/components/AuthorProfile.astro';
 import CopyCodeScript from '@/components/CopyCodeScript.astro';
 import PostNavigation from '@/components/PostNavigation.astro';
+import RankingButtons from '@/components/RankingButtons.astro';
 import RelatedPosts from '@/components/RelatedPosts.astro';
 import ShareButtons from '@/components/ShareButtons.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
@@ -318,6 +319,9 @@ const breadcrumbJsonLd = {
 
   <!-- SNSシェアボタン（6媒体対応） -->
   <ShareButtons title={post.title} url={postUrl} />
+
+  <!-- ブログランキング応援セクション -->
+  <RankingButtons />
 
   <!-- この記事を書いた人（もなかプロフィール） -->
   <AuthorProfile />
