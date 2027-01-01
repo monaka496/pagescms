@@ -72,7 +72,10 @@ const ogImageUrl = selectedOgImagePath.startsWith('http')
   : new URL(selectedOgImagePath, siteBase).toString();
 const publisherLogoUrl = new URL(SITE_CONFIG.ogImage, siteBase).toString();
 const postDescription = post.description || `${post.title}の記事ページです。`;
+const publishedDateOnly = toDateOnly(post.date);
 const updatedDateOnly = toDateOnly(post.updatedAt || post.date);
+const publishedIso = `${publishedDateOnly}T00:00:00+09:00`;
+const modifiedIso = `${updatedDateOnly}T00:00:00+09:00`;
 
 const blogPostingJsonLd = {
   '@context': 'https://schema.org',
@@ -81,8 +84,8 @@ const blogPostingJsonLd = {
   description: postDescription,
   url: postUrl,
   image: [ogImageUrl],
-  datePublished: post.date,
-  dateModified: post.updatedAt || post.date,
+  datePublished: publishedIso,
+  dateModified: modifiedIso,
   author: {
     '@type': 'Person',
     name: SITE_CONFIG.author,

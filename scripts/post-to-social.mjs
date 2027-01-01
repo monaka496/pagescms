@@ -19,7 +19,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+const SITE_NAME = 'もなクラ!!';
 const SITE_URL = (process.env.SITE_URL || 'https://minecraft.monaka.dev').replace(/\/+$/, '');
+const PING_TIMEOUT_MS = 15_000;
+const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';
 const BLOG_DIR_REL = 'src/content/blog';
 const BLOG_DIR_ABS = path.resolve(process.cwd(), BLOG_DIR_REL);
 const PUBLIC_DIR_ABS = path.resolve(process.cwd(), 'public');
@@ -631,6 +634,173 @@ async function postToMastodon(article, dryRun) {
   return { status: 'posted' };
 }
 
+/**
+ * XML-RPC 形式（weblogUpdates.ping）の更新 Ping ペイロードを生成します。
+ */
+function buildWeblogPingXml() {
+  const escapeXml = (str) =>
+    String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<methodCall>',
+    '  <methodName>weblogUpdates.ping</methodName>',
+    '  <params>',
+    `    <param><value>${escapeXml(SITE_NAME)}</value></param>`,
+    `    <param><value>${escapeXml(`${SITE_URL}/`)}</value></param>`,
+    '  </params>',
+    '</methodCall>',
+  ].join('\n');
+}
+
+/**
+ * ブログランキング（にほんブログ村・人気ブログランキング）へ XML-RPC 更新 Ping を送信します。
+ * - 環境変数に URL が設定されている対象のみ実行
+ * - 1回のワークフロー実行につき各サイトへ1回のみ送信
+ * - ランキング側の一時エラーやタイムアウト時は警告ログのみ出力し、ワークフロー全体は失敗させない
+ */
+async function sendBlogRankingPings(dryRun) {
+  const targets = [
+    {
+      name: 'にほんブログ村',
+      envKey: 'BLOGMURA_PING_URL',
+      url: (process.env.BLOGMURA_PING_URL || '').trim(),
+    },
+    {
+      name: '人気ブログランキング',
+      envKey: 'WITH2_PING_URL',
+      url: (process.env.WITH2_PING_URL || '').trim(),
+    },
+  ];
+
+  const xmlBody = buildWeblogPingXml();
+
+  if (dryRun) {
+    console.log('\n[Ping][DRY-RUN] ブログランキング更新 Ping（ワークフロー実行につき1回）:');
+    for (const target of targets) {
+      console.log(
+        `  - ${target.name} (${target.envKey}): ${target.url ? '設定あり -> 送信対象' : '未設定 -> スキップ'}`
+      );
+    }
+    console.log('----------------------------------------');
+    console.log(xmlBody);
+    console.log('----------------------------------------');
+    return;
+  }
+
+  for (const target of targets) {
+    if (!target.url) {
+      console.log(`[Ping][${target.name}] ${target.envKey} が未設定のためスキップしました。`);
+      continue;
+    }
+
+    try {
+      const res = await fetch(target.url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/xml; charset=utf-8',
+        },
+        body: xmlBody,
+        signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+      });
+
+      const responseText = (await res.text()).replace(/\s+/g, ' ').trim();
+      if (res.ok) {
+        console.log(
+          `[Ping][${target.name}] 送信成功 (HTTP ${res.status})${responseText ? `: ${responseText.slice(0, 160)}` : ''}`
+        );
+      } else {
+        console.warn(
+          `[Ping][${target.name}] 送信失敗のため続行します (HTTP ${res.status})${responseText ? `: ${responseText.slice(0, 160)}` : ''}`
+        );
+      }
+    } catch (error) {
+      console.warn(
+        `[Ping][${target.name}] 送信中にエラーまたはタイムアウトが発生したため続行します:`,
+        error instanceof Error ? error.message : error
+      );
+    }
+  }
+}
+
+/**
+ * IndexNow（https://api.indexnow.org/indexnow）へ今回公開・更新された記事URLを通知します。
+ * - INDEXNOW_KEY が設定されている場合のみ実行
+ * - HTTP 200 または 202 を成功扱いとし、一時エラー時は警告ログのみで続行する
+ */
+async function sendIndexNowNotification(urls, dryRun) {
+  const uniqueUrls = Array.from(new Set(urls.filter(Boolean)));
+  if (uniqueUrls.length === 0) return;
+
+  const key = (process.env.INDEXNOW_KEY || '').trim();
+  let host = 'minecraft.monaka.dev';
+  try {
+    host = new URL(SITE_URL).host;
+  } catch {
+    // SITE_URL パース失敗時は既定ホストを使用
+  }
+
+  if (dryRun) {
+    console.log('\n[IndexNow][DRY-RUN] 通知予定ペイロード:');
+    console.log(`  - INDEXNOW_KEY: ${key ? '設定あり -> 送信対象' : '未設定 -> スキップ'}`);
+    console.log(
+      JSON.stringify(
+        {
+          host,
+          key: key ? '<INDEXNOW_KEY>' : '<未設定>',
+          keyLocation: `${SITE_URL}/${key ? '<INDEXNOW_KEY>' : '<未設定>'}.txt`,
+          urlList: uniqueUrls,
+        },
+        null,
+        2
+      )
+    );
+    return;
+  }
+
+  if (!key) {
+    console.log('[IndexNow] INDEXNOW_KEY が未設定のためスキップしました。');
+    return;
+  }
+
+  const payload = {
+    host,
+    key,
+    keyLocation: `${SITE_URL}/${key}.txt`,
+    urlList: uniqueUrls,
+  };
+
+  try {
+    const res = await fetch(INDEXNOW_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+    });
+
+    const responseText = (await res.text()).replace(/\s+/g, ' ').trim();
+    if (res.status === 200 || res.status === 202) {
+      console.log(
+        `[IndexNow] 通知成功 (HTTP ${res.status}, ${uniqueUrls.length}件: ${uniqueUrls.join(', ')})`
+      );
+    } else {
+      console.warn(
+        `[IndexNow] 通知失敗のため続行します (HTTP ${res.status})${responseText ? `: ${responseText.slice(0, 160)}` : ''}`
+      );
+    }
+  } catch (error) {
+    console.warn(
+      '[IndexNow] 通知中にエラーまたはタイムアウトが発生したため続行します:',
+      error instanceof Error ? error.message : error
+    );
+  }
+}
+
 async function main() {
   const options = parseCliArgs();
   const targetChanges = resolveTargetChanges(options);
@@ -647,6 +817,8 @@ async function main() {
   );
 
   let hadError = false;
+  let publishedCount = 0;
+  const indexNowUrls = [];
 
   for (const change of targetChanges) {
     let article;
@@ -656,6 +828,11 @@ async function main() {
       console.error(`[social-post] 記事の読み込みに失敗しました (${change.filePath}):`, error);
       hadError = true;
       continue;
+    }
+
+    // 公開状態（draft !== true）の追加・更新記事はすべて IndexNow 通知対象に含める
+    if (!article.draft && article.title) {
+      indexNowUrls.push(article.url);
     }
 
     const judgment = judgeNewlyPublished(change, article);
@@ -669,6 +846,7 @@ async function main() {
       continue;
     }
 
+    publishedCount += 1;
     console.log(`\n[social-post] 投稿対象（${judgment.reason}）: "${article.title}" -> ${article.url}`);
 
     // Bluesky と Mastodon を独立して実行し、片方の失敗でもう片方が止まらないようにする
@@ -685,6 +863,16 @@ async function main() {
       hadError = true;
       console.error(`[Mastodon] 投稿中にエラーが発生しました (${article.slug}):`, error);
     }
+  }
+
+  // 新規公開記事が1件以上あった場合のみ、ワークフロー実行につき各ランキングサイトへ1回だけ Ping 送信
+  if (publishedCount > 0) {
+    await sendBlogRankingPings(options.dryRun);
+  }
+
+  // 新規公開・更新された公開記事が1件以上あれば IndexNow へまとめて通知
+  if (indexNowUrls.length > 0) {
+    await sendIndexNowNotification(indexNowUrls, options.dryRun);
   }
 
   if (hadError) {

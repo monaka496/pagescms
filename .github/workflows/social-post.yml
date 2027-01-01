@@ -44,13 +44,16 @@ jobs:
         if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run) }}
         run: sleep 60
 
-      - name: Post newly published articles (added or draft -> published) to Bluesky and Mastodon
+      - name: Post newly published articles (added or draft -> published) to Bluesky, Mastodon, Blog Rankings, and IndexNow
         env:
           SITE_URL: https://minecraft.monaka.dev
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           MASTODON_INSTANCE_URL: ${{ secrets.MASTODON_INSTANCE_URL }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
+          BLOGMURA_PING_URL: ${{ secrets.BLOGMURA_PING_URL }}
+          WITH2_PING_URL: ${{ secrets.WITH2_PING_URL }}
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
           TARGET_ARTICLE: ${{ github.event.inputs.target || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
         run: node scripts/post-to-social.mjs

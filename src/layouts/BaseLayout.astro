@@ -67,7 +67,10 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <meta
+      name="robots"
+      content={noindex ? 'noindex, nofollow' : 'max-image-preview:large'}
+    />
 
     <!-- Bing -->
     <meta name="msvalidate.01" content="E3F3E25BB89A4ADF2B486783EC331B95" />
