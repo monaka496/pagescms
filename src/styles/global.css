@@ -128,3 +128,49 @@
 .article-prose .custom-embed img {
   @apply my-0 rounded-none border-0 shadow-none;
 }
+
+/* Google AdSense 自動広告・手動広告の横幅崩れ防止（メインコンテンツ max-w-5xl + px-4 sm:px-6 と統一） */
+body > .google-auto-placed,
+body > ins.adsbygoogle:not([data-anchor-status]):not([data-vignette-loaded]):not(.adsbygoogle-noablate),
+.adsense-container {
+  flex-shrink: 0;
+  width: 100% !important;
+  max-width: 64rem !important; /* Tailwind max-w-5xl (1024px) */
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 1rem !important; /* px-4 */
+  padding-right: 1rem !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+@media (min-width: 640px) {
+  body > .google-auto-placed,
+  body > ins.adsbygoogle:not([data-anchor-status]):not([data-vignette-loaded]):not(.adsbygoogle-noablate),
+  .adsense-container {
+    padding-left: 1.5rem !important; /* sm:px-6 */
+    padding-right: 1.5rem !important;
+  }
+}
+
+main .google-auto-placed,
+main ins.adsbygoogle:not([data-anchor-status]):not([data-vignette-loaded]):not(.adsbygoogle-noablate) {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.google-auto-placed > ins.adsbygoogle,
+.google-auto-placed iframe,
+main ins.adsbygoogle iframe,
+.adsense-container ins.adsbygoogle,
+.adsense-container iframe {
+  display: block;
+  max-width: 100% !important;
+  margin-left: auto;
+  margin-right: auto;
+}

@@ -6,6 +6,7 @@ const currentPath = Astro.url.pathname;
 const isHomeActive = currentPath === '/' || currentPath.startsWith('/page/');
 const isSearchActive = currentPath === '/search' || currentPath === '/search/';
 const isAboutActive = currentPath === '/about' || currentPath === '/about/';
+const isTagsActive = currentPath === '/tags' || currentPath.startsWith('/tags/');
 const isCategoryActive = currentPath.startsWith('/category/');
 ---
 
@@ -30,7 +31,7 @@ const isCategoryActive = currentPath.startsWith('/category/');
       </div>
     </a>
 
-    <!-- PC用ナビゲーション（検索・ABOUT・カテゴリ プルダウンの3要素） -->
+    <!-- PC用ナビゲーション（検索・ABOUT・タグ・カテゴリ プルダウン） -->
     <nav aria-label="メインナビゲーション" class="hidden md:flex items-center gap-2">
       <!-- 1. 検索 -->
       <a
@@ -65,7 +66,20 @@ const isCategoryActive = currentPath.startsWith('/category/');
         ABOUT
       </a>
 
-      <!-- 3. カテゴリ（ホバー＆クリック両対応プルダウン） -->
+      <!-- 3. タグ（一覧ページへの通常リンク） -->
+      <a
+        href="/tags/"
+        class:list={[
+          'inline-flex items-center rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors',
+          isTagsActive
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'text-stone-700 hover:bg-stone-100 hover:text-stone-900',
+        ]}
+      >
+        タグ
+      </a>
+
+      <!-- 4. カテゴリ（ホバー＆クリック両対応プルダウン） -->
       <div class="group relative" id="desktop-category-dropdown">
         <button
           type="button"
@@ -243,7 +257,20 @@ const isCategoryActive = currentPath.startsWith('/category/');
         ABOUT
       </a>
 
-      <!-- 3. カテゴリ（アコーディオン展開） -->
+      <!-- 3. タグ（一覧ページへの通常リンク） -->
+      <a
+        href="/tags/"
+        class:list={[
+          'block rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
+          isTagsActive
+            ? 'bg-emerald-50 text-emerald-800'
+            : 'text-stone-800 hover:bg-stone-100',
+        ]}
+      >
+        タグ
+      </a>
+
+      <!-- 4. カテゴリ（アコーディオン展開） -->
       <details class="group rounded-xl border border-stone-100 bg-stone-50/70" open={isCategoryActive}>
         <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-100">
           <span>カテゴリ</span>

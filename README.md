@@ -2,6 +2,9 @@
 
 **Pages CMS + GitHub（Astro Content Collections / Markdown管理）** と Cloudflare Pages で運用する、マインクラフト統合版（サバイバル／自動化装置／建築ログ／コマンド／お知らせ）向け静的ブログです。
 
+> **ご利用にあたって**
+> このリポジトリは自分用の運用環境（記事データ含む）です。同じ構成でブログを作りたい方は、`src/content/blog/` と `public/` の中身を差し替えてご利用ください。
+
 ## 主な機能
 
 - **コンテンツ管理（Pages CMS + GitHub）**:

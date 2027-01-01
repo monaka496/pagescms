@@ -77,6 +77,8 @@ async function writeSitemapLastmodMap(posts: BlogPost[]): Promise<void> {
 
     if (latestOverall) {
       lastmodByPath['/'] = latestOverall;
+      lastmodByPath['/tags'] = latestOverall;
+      lastmodByPath['/tags/'] = latestOverall;
     }
 
     const categoryLatest = new Map<string, string>();

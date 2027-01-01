@@ -47,8 +47,24 @@ content:
             - お知らせ
       - name: tags
         label: タグ
-        type: string
-        list: true
+        type: select
+        required: false
+        options:
+          multiple: true
+          creatable: true
+          values:
+            - 建築
+            - 農村区
+            - 開拓
+            - 工業区
+            - 探検
+            - ネザー
+            - トラップ
+            - お知らせ
+            - 自動収穫機
+            - NPC村
+            - エンド
+            - 海底神殿
       - name: description
         label: 概要・メタディスクリプション
         type: text

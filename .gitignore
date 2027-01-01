@@ -7,8 +7,7 @@ node_modules/
 
 # 環境変数（秘密鍵を含むためコミットしない）
 .env
-.env.local
-.env.production
+.env.*
 
 # OS・エディタ関連
 .DS_Store
