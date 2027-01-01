@@ -411,61 +411,227 @@ function buildBlueskyFacets(text) {
   return facets;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
- * Bluesky 外部リンクカード用のサムネイル画像バイナリを読み込みます。
- * 1. public/ 配下のローカル画像（フロントマター image または本文1枚目の画像）
- * 2. ローカルに画像がない場合は本番の自動生成 OGP 画像（/og/<slug>.png）をフォールバック取得（ドライラン時は取得しない）
+ * URL パスから画像の MIME タイプを推定します。
  */
-async function loadBlueskyThumbBinary(article, dryRun) {
-  if (article.localImage) {
-    const buffer = readFileSync(article.localImage.absPath);
-    return {
-      source: article.localImage.relPath,
-      mimeType: article.localImage.mimeType,
-      buffer,
-    };
-  }
-
-  if (dryRun) {
-    return null;
-  }
-
-  // 画像なし記事でも本番デプロイ済みなら自動生成OGP画像（/og/[slug].png）をフォールバック取得
-  const fallbackOgUrl = `${SITE_URL}/og/${encodeURI(article.slug)}.png`;
+function inferMimeFromUrl(urlStr) {
   try {
-    const res = await fetch(fallbackOgUrl);
-    if (!res.ok) return null;
-    const contentType = (res.headers.get('content-type') || 'image/png').split(';')[0].trim();
-    const arrayBuf = await res.arrayBuffer();
-    return {
-      source: fallbackOgUrl,
-      mimeType: contentType,
-      buffer: Buffer.from(arrayBuf),
-    };
+    const pathname = new URL(urlStr).pathname;
+    const ext = path.extname(pathname).toLowerCase();
+    return IMAGE_MIME_BY_EXT[ext] || null;
   } catch {
     return null;
   }
 }
 
 /**
+ * 記事の imageCandidate（/images/... や絶対URL）を本番の絶対URLへ変換します。
+ */
+function buildProductionImageUrl(imageCandidate) {
+  if (!imageCandidate) return null;
+  if (/^https?:\/\//i.test(imageCandidate)) return imageCandidate;
+  let decoded = imageCandidate.trim();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // そのまま扱う
+  }
+  const normalizedRel = decoded.replace(/^\/+/, '');
+  return `${SITE_URL}/${encodeURI(normalizedRel)}`;
+}
+
+/**
+ * 本番記事ページの HTML を取得し、<meta property="og:image" content="..."> のURLを抽出します。
+ * Cloudflare Pages のデプロイ直後で 404/5xx が返った場合は最大3回（10秒間隔）リトライします。
+ */
+async function fetchLiveOgImageUrl(articleUrl) {
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      console.log(`[Bluesky] 記事HTMLから og:image を取得中 (${attempt}/${maxAttempts}): ${articleUrl}`);
+      const res = await fetch(articleUrl, {
+        headers: { 'User-Agent': 'MonacraSocialPostBot/1.0 (+https://minecraft.monaka.dev)' },
+        signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+      });
+
+      if (!res.ok) {
+        console.warn(`[Bluesky] 記事HTMLの取得に失敗しました (HTTP ${res.status}): ${articleUrl}`);
+        if ((res.status === 404 || res.status >= 500) && attempt < maxAttempts) {
+          console.log('[Bluesky] デプロイ反映待ちのため 10 秒後に再試行します...');
+          await sleep(10_000);
+          continue;
+        }
+        return null;
+      }
+
+      const html = await res.text();
+      const metaMatch =
+        html.match(/<meta\b[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["'][^>]*>/i) ||
+        html.match(/<meta\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:image["'][^>]*>/i);
+
+      if (!metaMatch?.[1]) {
+        console.warn(`[Bluesky] 記事HTML内に og:image メタタグが見つかりませんでした: ${articleUrl}`);
+        return null;
+      }
+
+      const rawOgUrl = metaMatch[1].replace(/&amp;/g, '&').trim();
+      const resolvedUrl = new URL(rawOgUrl, articleUrl).toString();
+      console.log(`[Bluesky] og:image を検出しました (HTTP ${res.status}): ${resolvedUrl}`);
+      return resolvedUrl;
+    } catch (error) {
+      console.warn(
+        `[Bluesky] 記事HTML取得中にエラーが発生しました (${attempt}/${maxAttempts}):`,
+        error instanceof Error ? error.message : error
+      );
+      if (attempt < maxAttempts) {
+        await sleep(10_000);
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 指定URLから画像バイナリと実際の Content-Type を取得します。
+ */
+async function fetchRemoteImage(imageUrl) {
+  try {
+    console.log(`[Bluesky] サムネイル画像を取得中: ${imageUrl}`);
+    const res = await fetch(imageUrl, {
+      headers: { 'User-Agent': 'MonacraSocialPostBot/1.0 (+https://minecraft.monaka.dev)' },
+      signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+    });
+
+    const rawContentType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!res.ok) {
+      console.warn(
+        `[Bluesky] サムネイル画像の取得に失敗しました (HTTP ${res.status}, Content-Type: ${rawContentType || 'なし'}): ${imageUrl}`
+      );
+      return null;
+    }
+
+    const mimeType = rawContentType.startsWith('image/')
+      ? rawContentType
+      : inferMimeFromUrl(imageUrl);
+
+    if (!mimeType || !mimeType.startsWith('image/')) {
+      console.warn(
+        `[Bluesky] 取得したレスポンスが画像ではありません (HTTP ${res.status}, Content-Type: ${rawContentType || 'なし'}): ${imageUrl}`
+      );
+      return null;
+    }
+
+    const arrayBuf = await res.arrayBuffer();
+    const buffer = Buffer.from(arrayBuf);
+    console.log(
+      `[Bluesky] サムネイル画像を取得しました (HTTP ${res.status}, MIME: ${mimeType}, サイズ: ${(buffer.length / 1024).toFixed(1)} KB / ${buffer.length} bytes)`
+    );
+
+    return {
+      source: imageUrl,
+      mimeType,
+      buffer,
+    };
+  } catch (error) {
+    console.warn(
+      `[Bluesky] サムネイル画像取得中にエラーが発生しました (${imageUrl}):`,
+      error instanceof Error ? error.message : error
+    );
+    return null;
+  }
+}
+
+/**
+ * Bluesky 外部リンクカード用のサムネイル画像バイナリを読み込みます。
+ * 優先順位（本番実行時）:
+ *   1. 本番記事ページの og:image（Cloudflare Pages ビルド時に最大幅1200pxへ最適化済みの画像）
+ *   2. 本番の自動生成 OGP 画像（/og/<slug>.png: 常に1200x630・100KB前後の軽量PNG）
+ *   3. ローカル public/ 配下の画像（上記取得失敗時かつ 976KB 以下の場合のみ）
+ */
+async function loadBlueskyThumbBinary(article, dryRun) {
+  const fallbackOgUrl = `${SITE_URL}/og/${encodeURI(article.slug)}.png`;
+
+  if (dryRun) {
+    const prodImageUrl = buildProductionImageUrl(article.imageCandidate) || fallbackOgUrl;
+    const localInfo = article.localImage
+      ? {
+          source: article.localImage.relPath,
+          mimeType: article.localImage.mimeType,
+          buffer: readFileSync(article.localImage.absPath),
+        }
+      : null;
+    return { prodImageUrl, fallbackOgUrl, localInfo };
+  }
+
+  // 1. 本番ページから og:image を取得（失敗時はフロントマター/本文画像から本番URLを組み立て）
+  const liveOgUrl =
+    (await fetchLiveOgImageUrl(article.url)) ||
+    buildProductionImageUrl(article.imageCandidate) ||
+    fallbackOgUrl;
+
+  const primary = await fetchRemoteImage(liveOgUrl);
+  if (primary) {
+    if (primary.buffer.length <= BLUESKY_MAX_BLOB_BYTES) {
+      return primary;
+    }
+    console.warn(
+      `[Bluesky] 取得した og:image が上限超過のため代替OGP画像へフォールバックします (${primary.source}: ${(primary.buffer.length / 1024).toFixed(1)} KB > ${(BLUESKY_MAX_BLOB_BYTES / 1024).toFixed(0)} KB)`
+    );
+  }
+
+  // 2. 自動生成 OGP 画像（/og/<slug>.png）へフォールバック
+  if (liveOgUrl !== fallbackOgUrl) {
+    const fallbackOg = await fetchRemoteImage(fallbackOgUrl);
+    if (fallbackOg) {
+      if (fallbackOg.buffer.length <= BLUESKY_MAX_BLOB_BYTES) {
+        return fallbackOg;
+      }
+      console.warn(
+        `[Bluesky] 代替OGP画像もサイズ上限を超過しています (${fallbackOg.source}: ${(fallbackOg.buffer.length / 1024).toFixed(1)} KB)`
+      );
+    }
+  }
+
+  // 3. 最終フォールバック: ローカル public/ 画像（976KB以下の場合のみ）
+  if (article.localImage) {
+    const buffer = readFileSync(article.localImage.absPath);
+    if (buffer.length <= BLUESKY_MAX_BLOB_BYTES) {
+      console.log(
+        `[Bluesky] ローカル画像へフォールバックしました (${article.localImage.relPath}, MIME: ${article.localImage.mimeType}, サイズ: ${(buffer.length / 1024).toFixed(1)} KB)`
+      );
+      return {
+        source: article.localImage.relPath,
+        mimeType: article.localImage.mimeType,
+        buffer,
+      };
+    }
+    console.warn(
+      `[Bluesky] ローカル画像もサイズ上限超過のため利用できません (${article.localImage.relPath}: ${(buffer.length / 1024).toFixed(1)} KB > ${(BLUESKY_MAX_BLOB_BYTES / 1024).toFixed(0)} KB)`
+    );
+  }
+
+  return null;
+}
+
+/**
  * Bluesky の com.atproto.repo.uploadBlob でサムネイル画像をアップロードします。
- * 1MB（976KB）超過や通信エラー時は警告を出して null を返し、thumb なしのリンクカードとして投稿を継続します。
+ * 失敗時は詳細ログ（HTTPステータス・レスポンス本文・サイズ・MIME）を出力し、thumb なしで投稿を継続します。
  */
 async function uploadBlueskyThumb(session, article) {
   const thumbData = await loadBlueskyThumbBinary(article, false);
   if (!thumbData) {
-    console.log('[Bluesky] サムネイル画像が見つからないため、thumb なしのリンクカードで投稿します。');
-    return null;
-  }
-
-  if (thumbData.buffer.length > BLUESKY_MAX_BLOB_BYTES) {
-    console.warn(
-      `[Bluesky] サムネイル画像がサイズ上限を超過しているため thumb を省略します (${thumbData.source}: ${(thumbData.buffer.length / 1024).toFixed(1)} KB > ${(BLUESKY_MAX_BLOB_BYTES / 1024).toFixed(0)} KB)`
-    );
+    console.warn('[Bluesky] 利用可能なサムネイル画像を取得できなかったため、thumb なしのリンクカードで投稿します。');
     return null;
   }
 
   try {
+    console.log(
+      `[Bluesky] uploadBlob 送信中 (source: ${thumbData.source}, Content-Type: ${thumbData.mimeType}, サイズ: ${(thumbData.buffer.length / 1024).toFixed(1)} KB / ${thumbData.buffer.length} bytes)`
+    );
     const uploadRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
       method: 'POST',
       headers: {
@@ -473,21 +639,29 @@ async function uploadBlueskyThumb(session, article) {
         'Content-Type': thumbData.mimeType,
       },
       body: thumbData.buffer,
+      signal: AbortSignal.timeout(PING_TIMEOUT_MS),
     });
 
+    const responseText = await uploadRes.text();
     if (!uploadRes.ok) {
-      const body = await uploadRes.text();
-      console.warn(`[Bluesky] uploadBlob に失敗したため thumb なしで投稿します (${uploadRes.status}): ${body}`);
+      console.error(
+        `[Bluesky] uploadBlob に失敗したため thumb なしで投稿します (HTTP ${uploadRes.status}, Content-Type: ${thumbData.mimeType}, サイズ: ${thumbData.buffer.length} bytes): ${responseText}`
+      );
       return null;
     }
 
-    const uploaded = await uploadRes.json();
+    const uploaded = JSON.parse(responseText);
+    if (!uploaded?.blob) {
+      console.error(`[Bluesky] uploadBlob レスポンスに blob が含まれていません (HTTP ${uploadRes.status}): ${responseText}`);
+      return null;
+    }
+
     console.log(
-      `[Bluesky] サムネイル画像をアップロードしました (${thumbData.source}, ${(thumbData.buffer.length / 1024).toFixed(1)} KB, ${thumbData.mimeType})`
+      `[Bluesky] uploadBlob 成功 (HTTP ${uploadRes.status}, blob.mimeType: ${uploaded.blob.mimeType}, blob.size: ${uploaded.blob.size} bytes)`
     );
-    return uploaded.blob ?? null;
+    return uploaded.blob;
   } catch (error) {
-    console.warn('[Bluesky] uploadBlob 中にエラーが発生したため thumb なしで投稿します:', error);
+    console.error('[Bluesky] uploadBlob 中に例外が発生したため thumb なしで投稿します:', error);
     return null;
   }
 }
@@ -502,12 +676,14 @@ async function postToBluesky(article, dryRun) {
   const facets = buildBlueskyFacets(text);
 
   if (dryRun) {
-    const thumbPreview = await loadBlueskyThumbBinary(article, true);
-    const thumbStatus = thumbPreview
-      ? thumbPreview.buffer.length <= BLUESKY_MAX_BLOB_BYTES
-        ? `${thumbPreview.source} (${(thumbPreview.buffer.length / 1024).toFixed(1)} KB, ${thumbPreview.mimeType}) -> uploadBlob 対象`
-        : `${thumbPreview.source} (${(thumbPreview.buffer.length / 1024).toFixed(1)} KB) -> 上限超過のため thumb 省略`
-      : `ローカル画像なし（本番時は ${SITE_URL}/og/${encodeURI(article.slug)}.png を試行、なければ thumb 省略）`;
+    const preview = await loadBlueskyThumbBinary(article, true);
+    const expectedMime =
+      inferMimeFromUrl(preview.prodImageUrl) || preview.localInfo?.mimeType || 'image/png';
+    const localNote = preview.localInfo
+      ? preview.localInfo.buffer.length <= BLUESKY_MAX_BLOB_BYTES
+        ? `ローカル生画像: ${preview.localInfo.source} (${(preview.localInfo.buffer.length / 1024).toFixed(1)} KB)`
+        : `ローカル生画像: ${preview.localInfo.source} (${(preview.localInfo.buffer.length / 1024).toFixed(1)} KB ※上限超過のため本番最適化済み og:image を使用)`
+      : 'ローカル生画像なし（本番の自動生成 /og/<slug>.png を使用）';
 
     console.log('\n[Bluesky][DRY-RUN] 投稿予定テキスト（' + countGraphemes(text) + ' / 300 graphemes）:');
     console.log('----------------------------------------');
@@ -521,11 +697,13 @@ async function postToBluesky(article, dryRun) {
           uri: article.url,
           title: article.title,
           description: '',
-          thumb: thumbPreview && thumbPreview.buffer.length <= BLUESKY_MAX_BLOB_BYTES ? `<blob:${thumbPreview.mimeType}>` : undefined,
+          thumb: `<blob:${expectedMime}>`,
         },
       })
     );
-    console.log('[Bluesky][DRY-RUN] thumb:', thumbStatus);
+    console.log('[Bluesky][DRY-RUN] 1. 本番 og:image 取得予定:', preview.prodImageUrl);
+    console.log('[Bluesky][DRY-RUN] 2. 代替 OGP フォールバック:', preview.fallbackOgUrl);
+    console.log('[Bluesky][DRY-RUN] 3. ' + localNote);
     console.log('[Bluesky][DRY-RUN] facets:', JSON.stringify(facets));
     return { status: 'dry-run' };
   }
